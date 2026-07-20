@@ -176,6 +176,27 @@ CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
 CELERY_TASK_ROUTES = {
     'apps.network.tasks.provision_*': {'queue': 'provisioning'},
     'apps.network.tasks.reconcile_*': {'queue': 'provisioning'},
+    'apps.network.tasks.poll_*': {'queue': 'default'},
+}
+
+# Scheduled work. Beat drives these; nothing here touches a router inline.
+CELERY_BEAT_SCHEDULE = {
+    'poll-routers': {
+        'task': 'apps.network.tasks.poll_all_routers',
+        'schedule': 30.0,
+    },
+    'reconcile-routers': {
+        'task': 'apps.network.tasks.reconcile_all_routers',
+        'schedule': 15 * 60.0,
+    },
+    'prune-snapshots': {
+        'task': 'apps.network.tasks.prune_snapshots',
+        'schedule': 60 * 60.0,
+    },
+    'generate-invoices': {
+        'task': 'apps.billing.tasks.generate_invoices_task',
+        'schedule': 24 * 60 * 60.0,
+    },
 }
 
 
@@ -205,3 +226,17 @@ LOGGING = {
         'django.db.backends': {'level': 'WARNING'},
     },
 }
+
+
+# Billing policy — see apps/billing/services.py
+#
+# 'rolling'  extends from the later of now and current expiry, so paying
+#            early does not lose the customer days they already bought
+# 'calendar' bills to a fixed day of the month
+BILLING_ANCHOR = config('BILLING_ANCHOR', default='rolling')
+
+# Whether a partial payment restores service. Default False: restoring on a
+# part payment gives away service, and the safer default is the one that
+# does not do that silently.
+BILLING_PARTIAL_RESTORES = config(
+    'BILLING_PARTIAL_RESTORES', default=False, cast=bool)

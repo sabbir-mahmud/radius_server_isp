@@ -50,3 +50,53 @@ class PackageForm(TailwindModelForm):
                 self.add_error(burst, 'Burst cannot be lower than the base rate.')
 
         return cleaned
+
+
+class PaymentForm(TailwindModelForm):
+    """Payment capture, built for a collector on a phone at a door."""
+
+    class Meta:
+        from .models import Payment
+
+        model = Payment
+        fields = ['amount', 'method', 'reference', 'note']
+        labels = {'reference': 'Transaction ID'}
+
+    def __init__(self, *args, invoice=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.invoice = invoice
+        if invoice is not None:
+            # pre-fill the outstanding balance: the common case is paying it
+            self.fields['amount'].initial = invoice.balance
+
+        # A collector at a door is nearly always taking cash. Defaulting to it
+        # removes a tap from the flow; anything else is an explicit choice.
+        self.fields['method'].initial = 'cash'
+        self.fields['method'].choices = [
+            c for c in self.fields['method'].choices if c[0]
+        ]
+
+        self.fields['reference'].required = False
+        self.fields['note'].required = False
+
+    def clean_amount(self):
+        amount = self.cleaned_data['amount']
+        if amount <= 0:
+            raise forms.ValidationError('Amount must be more than zero.')
+        if self.invoice and amount > self.invoice.balance * 2:
+            raise forms.ValidationError(
+                f'That is more than twice the {self.invoice.balance} balance. '
+                f'Check the amount.')
+        return amount
+
+    def clean(self):
+        cleaned = super().clean()
+        method = cleaned.get('method')
+        reference = (cleaned.get('reference') or '').strip()
+
+        # cash has no transaction id; everything else should have one, or
+        # reconciling the day's takings becomes guesswork
+        if method and method not in ('cash', 'adjustment') and not reference:
+            self.add_error('reference',
+                           'Required for bKash, Nagad and bank transfers.')
+        return cleaned

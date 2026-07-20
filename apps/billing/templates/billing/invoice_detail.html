@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ invoice.number }}{% endblock %}
+{% block header %}{{ invoice.number }}{% endblock %}
+{% block content %}
+<div class="flex max-w-3xl flex-col gap-5">
+  <div class="rounded-card border border-line bg-surface p-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="val text-lg font-semibold">{{ invoice.number }}</h1>
+        <p class="mt-0.5 text-sm text-muted">
+          <a href="{% url 'subscribers:detail' invoice.subscriber.pk %}" class="text-brass hover:underline">{{ invoice.subscriber.name }}</a>
+          · issued {{ invoice.issue_date|date:"j M Y" }} · due {{ invoice.due_date|date:"j M Y" }}
+        </p>
+      </div>
+      {% include "ui/pill.html" with state=invoice.status %}
+    </div>
+
+    <dl class="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-4">
+      <div><dt class="text-xs text-muted">Subtotal</dt><dd class="val mt-0.5">৳{{ invoice.subtotal|floatformat:0 }}</dd></div>
+      <div><dt class="text-xs text-muted">Discount</dt><dd class="val mt-0.5">৳{{ invoice.discount|floatformat:0 }}</dd></div>
+      <div><dt class="text-xs text-muted">Total</dt><dd class="val mt-0.5 font-semibold">৳{{ invoice.total|floatformat:0 }}</dd></div>
+      <div><dt class="text-xs text-muted">Balance</dt><dd class="val mt-0.5 font-semibold {% if invoice.balance > 0 %}text-state-suspended{% else %}text-state-active{% endif %}">৳{{ invoice.balance|floatformat:0 }}</dd></div>
+    </dl>
+
+    {% if invoice.balance > 0 and perms.billing.add_payment %}
+      <a href="{% url 'billing:collect-invoice' invoice.pk %}" class="mt-4 inline-block rounded-card bg-brass px-4 py-2 text-sm font-medium text-brass-ink">Record payment</a>
+    {% endif %}
+  </div>
+
+  <div class="rounded-card border border-line bg-surface p-5">
+    <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Payments</h2>
+    {% if payments %}
+      <ul class="mt-3 flex flex-col divide-y divide-line">
+        {% for p in payments %}
+          <li class="flex items-baseline justify-between gap-3 py-2.5 text-sm">
+            <span class="val text-muted">{{ p.received_at|date:"j M H:i" }}</span>
+            <span class="flex-1 text-ink-2">{{ p.get_method_display }}{% if p.reference %} <span class="val text-muted">{{ p.reference }}</span>{% endif %}</span>
+            <span class="text-muted">{{ p.received_by.get_full_name }}</span>
+            <span class="val font-medium text-ink">৳{{ p.amount|floatformat:0 }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {% include "ui/empty.html" with title="Nothing paid yet" %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

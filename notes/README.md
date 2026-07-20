@@ -23,9 +23,9 @@ Ordered by dependency. Each phase has its own note with tasks, code sketches, an
 | 1 | [Data model rework](phase-1-data-model.md) | **Done** | P0 |
 | 2 | [Design system & Tailwind setup](phase-2-design-system.md) | **Done** | P0 |
 | 3 | [Full UI redesign](phase-3-ui-redesign.md) | **Done** | P1, P2 |
-| 4 | [Router connectivity — read only](phase-4-router-readonly.md) | Not started | P1 |
-| 5 | [Provisioning — write path](phase-5-provisioning.md) | Not started | P4 |
-| 6 | [Billing & payments](phase-6-billing.md) | Not started | P1 |
+| 4 | [Router connectivity — read only](phase-4-router-readonly.md) | **Done (mock-verified)** | P1 |
+| 5 | [Provisioning — write path](phase-5-provisioning.md) | **Done (mock-verified)** | P4 |
+| 6 | [Billing & payments](phase-6-billing.md) | **Done** | P1 |
 | 7 | [Automatic enforcement](phase-7-enforcement.md) | Not started | P5, P6 |
 
 ### Deferred out of P0–P3
@@ -46,6 +46,22 @@ Carried forward deliberately, not forgotten:
   (`UNASSIGNED-migrated`), since `Clients` had no router column. They must be
   reassigned before P5.
 - **3 legacy client rows are unmigrated**, listed in `migration-unclassified.csv`.
+
+### Phases 4 and 5 have never touched real hardware
+
+Everything is verified against `apps/network/fake.py`, an in-memory RouterOS
+stand-in. That is enough to test ownership tagging, idempotence, dry-run,
+suspension ordering and the drift policy — the logic — but it cannot test
+whether RouterOS actually behaves as assumed.
+
+Still required before enabling writes on a production router:
+
+- Verify the rate-limit direction with a real speed test. The string is
+  `rx/tx` from the *router's* point of view, so `rx` is the subscriber's
+  upload. Reversing it is reported as "slow internet", not as a config bug.
+- Confirm `/ppp/active/remove` actually drops a connected session.
+- Test against both RouterOS v6 and v7 if the fleet has both.
+- Run a week of dry-run on one production router and read the diff daily.
 
 ### Why this order
 

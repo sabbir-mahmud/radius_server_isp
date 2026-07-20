@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Receipt {{ payment.invoice.number }}{% endblock %}
+{% block header %}Receipt{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex max-w-md flex-col gap-4">
+
+  <div class="rounded-card border border-line bg-surface p-6 text-center">
+    <div class="mx-auto flex size-12 items-center justify-center rounded-full
+                bg-state-active-bg text-state-active">
+      <svg class="size-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+      </svg>
+    </div>
+
+    <p class="mt-3 text-2xl font-semibold tnum">৳{{ payment.amount|floatformat:0 }}</p>
+    <p class="mt-1 text-sm text-muted">{{ payment.get_method_display }}
+      {% if payment.reference %}· <span class="val">{{ payment.reference }}</span>{% endif %}
+    </p>
+
+    <dl class="mt-5 flex flex-col gap-2.5 border-t border-line pt-4 text-left">
+      <div class="flex justify-between gap-3">
+        <dt class="text-xs text-muted">Subscriber</dt>
+        <dd class="text-sm">{{ payment.invoice.subscriber.name }}</dd>
+      </div>
+      <div class="flex justify-between gap-3">
+        <dt class="text-xs text-muted">Account</dt>
+        <dd class="val text-sm">{{ payment.invoice.subscriber.account_no }}</dd>
+      </div>
+      <div class="flex justify-between gap-3">
+        <dt class="text-xs text-muted">Invoice</dt>
+        <dd class="val text-sm">{{ payment.invoice.number }}</dd>
+      </div>
+      <div class="flex justify-between gap-3">
+        <dt class="text-xs text-muted">Balance remaining</dt>
+        <dd class="val text-sm {% if payment.invoice.balance > 0 %}text-state-suspended{% endif %}">
+          ৳{{ payment.invoice.balance|floatformat:0 }}
+        </dd>
+      </div>
+      <div class="flex justify-between gap-3">
+        <dt class="text-xs text-muted">Received by</dt>
+        <dd class="text-sm">{{ payment.received_by.get_full_name }}</dd>
+      </div>
+      <div class="flex justify-between gap-3">
+        <dt class="text-xs text-muted">When</dt>
+        <dd class="val text-sm">{{ payment.received_at|date:"j M Y, H:i" }}</dd>
+      </div>
+      <div class="flex justify-between gap-3">
+        <dt class="text-xs text-muted">Service</dt>
+        <dd>{% include "ui/pill.html" with state=payment.invoice.subscriber.service_state %}</dd>
+      </div>
+    </dl>
+  </div>
+
+  <div class="flex gap-2">
+    <a href="{% url 'billing:collect' %}"
+       class="flex-1 rounded-card bg-brass px-4 py-3 text-center text-sm font-medium text-brass-ink">
+      Next collection
+    </a>
+    <button onclick="window.print()"
+            class="rounded-card border border-line-2 px-4 py-3 text-sm text-ink-2">
+      Print
+    </button>
+  </div>
+</div>
+{% endblock %}

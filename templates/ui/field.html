@@ -9,7 +9,16 @@ One form field. Replaces crispy-forms.
     {{ field.label }}{% if field.field.required %}<span class="text-state-suspended"> *</span>{% endif %}
   </label>
 
-  {{ field }}
+  {% comment %}
+    The error outline is applied here rather than in TailwindFormMixin, because
+    inspecting form.errors during __init__ forces validation too early.
+  {% endcomment %}
+  {% if field.errors %}
+    <div class="[&_input]:border-state-suspended [&_select]:border-state-suspended
+                [&_textarea]:border-state-suspended">{{ field }}</div>
+  {% else %}
+    {{ field }}
+  {% endif %}
 
   {% if field.help_text %}
     <p class="text-xs text-muted">{{ field.help_text }}</p>

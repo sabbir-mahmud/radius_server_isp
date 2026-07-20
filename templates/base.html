@@ -52,8 +52,14 @@
       <div class="mt-4 px-2 pb-1 font-mono text-[10px] uppercase tracking-wider text-muted">Service</div>
       {% include "ui/nav_link.html" with url_name="subscribers:list" label="Subscribers" perm="subscribers.view_subscriber" %}
       {% include "ui/nav_link.html" with url_name="billing:packages" label="Packages" perm="billing.view_package" %}
+      {% include "ui/nav_link.html" with url_name="network:routers" label="Routers" perm="network.view_router" %}
       {% include "ui/nav_link.html" with url_name="pop:pop" label="POPs" perm="pop.view_pop" %}
       {% include "ui/nav_link.html" with url_name="onu:onus" label="ONU devices" perm="onu.view_onu" %}
+
+      <div class="mt-4 px-2 pb-1 font-mono text-[10px] uppercase tracking-wider text-muted">Billing</div>
+      {% include "ui/nav_link.html" with url_name="billing:collect" label="Collect payment" perm="billing.add_payment" %}
+      {% include "ui/nav_link.html" with url_name="billing:invoices" label="Invoices" perm="billing.view_invoice" %}
+      {% include "ui/nav_link.html" with url_name="billing:payments" label="Payments" perm="billing.view_payment" %}
 
       <div class="mt-4 px-2 pb-1 font-mono text-[10px] uppercase tracking-wider text-muted">Operations</div>
       {% include "ui/nav_link.html" with url_name="tasks:tasks" label="Tasks" perm="tasks.view_tasks" %}

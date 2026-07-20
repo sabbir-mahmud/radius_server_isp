@@ -37,14 +37,21 @@ PERMISSIONS = {
         'subscribers.view_subscriber', 'subscribers.add_subscriber',
         'subscribers.change_subscriber', 'subscribers.delete_subscriber',
         'network.view_router', 'network.add_router', 'network.change_router',
-        'network.view_serviceevent',
+        'network.view_serviceevent', 'network.view_provisioningjob',
+        'network.view_routersnapshot',
+        'billing.view_invoice', 'billing.add_invoice', 'billing.change_invoice',
+        'billing.view_payment', 'billing.add_payment',
+        'billing.view_subscription',
     ],
     ROLE_MANAGER: [
         'subscribers.view_subscriber', 'subscribers.add_subscriber',
         'subscribers.change_subscriber',
         'network.view_router',
-        'network.view_serviceevent',
+        'network.view_serviceevent', 'network.view_provisioningjob',
         'billing.view_package',
+        'billing.view_invoice', 'billing.add_invoice',
+        'billing.view_payment', 'billing.add_payment',
+        'billing.view_subscription',
         'onu.view_onu', 'onu.add_onu', 'onu.change_onu',
         'pop.view_pop', 'pop.add_pop', 'pop.change_pop',
         'tasks.view_tasks', 'tasks.add_tasks', 'tasks.change_tasks',
@@ -57,6 +64,9 @@ PERMISSIONS = {
         # off a customer are not the same trust level.
         'subscribers.view_subscriber',
         'billing.view_package',
+        # a collector takes money; they explicitly cannot change service state
+        'billing.view_invoice',
+        'billing.view_payment', 'billing.add_payment',
     ],
     ROLE_TECHNICIAN: [
         'subscribers.view_subscriber',
