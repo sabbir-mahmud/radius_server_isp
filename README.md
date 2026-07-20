@@ -180,8 +180,10 @@ A few conventions worth knowing before contributing:
 
 ## Roadmap
 
-Phases 0–3 are done. Detailed plans for each, with tasks, code sketches and
-exit criteria, are in [`notes/`](notes/).
+Phases 0–3 are done. The full product requirements document — scope,
+architecture, data model, RouterOS mapping, safety rails and risks — is
+[`notes/prd.md`](notes/prd.md). Per-phase plans with tasks, code sketches and
+exit criteria are in [`notes/`](notes/).
 
 | Phase | | Status |
 |-------|---|--------|
