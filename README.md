@@ -19,14 +19,19 @@ This is **not production-ready**, and the headline feature is not built yet.
 | Subscriber records, packages, POPs, ONUs, tasks, stock, staff | Working |
 | Role-based access control, audit log | Working |
 | Tailwind UI, light + dark, mobile | Working |
-| **MikroTik provisioning** | **Not implemented** |
-| **Invoices and payments** | **Not implemented** |
+| Invoices, payments, collector flow | Working |
+| MikroTik provisioning and reconciliation | **Mock-verified only — never run against real hardware** |
 | **Automatic disconnection on expiry** | **Not implemented** |
 
-What exists today is a solid, well-tested **record-keeping and administration
-system** with the data model and safety machinery in place for the router
-integration. The integration itself is [phases 4–7](notes/) and has not been
-written. If you need working MikroTik automation today, this is not yet that.
+What exists today is a well-tested subscriber, billing and administration
+system, plus a complete RouterOS integration that has **only ever been
+exercised against an in-memory test double** (`apps/network/fake.py`). The
+logic — ownership tagging, idempotence, dry-run, suspension ordering, drift
+policy — is covered by tests. Whether RouterOS behaves as assumed is not.
+
+Before pointing this at a production router, read
+[the hardware checklist](notes/README.md). Automatic disconnection on expiry
+([phase 7](notes/phase-7-enforcement.md)) is not built at all.
 
 ### On the name
 
@@ -69,7 +74,7 @@ name is a leftover. Treat "ISP Management" as the real one.
 
 No Node toolchain required — Tailwind runs from the standalone CLI binary.
 
-Roughly 4,600 lines of Python across 13 apps, 22 models, 61 templates, 56 tests.
+Roughly 7,600 lines of Python across 13 apps, 25 models, 70 templates, 163 tests.
 
 Architecture and the reasoning behind the main design decisions:
 [`docs/architecture.md`](docs/architecture.md).
@@ -191,9 +196,9 @@ exit criteria are in [`notes/`](notes/).
 | 1 | [Data model](notes/phase-1-data-model.md) — Router, Package, Subscriber | Done |
 | 2 | [Design system](notes/phase-2-design-system.md) — Tailwind, components | Done |
 | 3 | [UI redesign](notes/phase-3-ui-redesign.md) — every screen converted | Done |
-| 4 | [Router connectivity, read-only](notes/phase-4-router-readonly.md) | Planned |
-| 5 | [Provisioning](notes/phase-5-provisioning.md) — the write path | Planned |
-| 6 | [Billing](notes/phase-6-billing.md) — invoices and payments | Planned |
+| 4 | [Router connectivity, read-only](notes/phase-4-router-readonly.md) | Done (mock-verified) |
+| 5 | [Provisioning](notes/phase-5-provisioning.md) — the write path | Done (mock-verified) |
+| 6 | [Billing](notes/phase-6-billing.md) — invoices and payments | Done |
 | 7 | [Automatic enforcement](notes/phase-7-enforcement.md) — expiry sweep | Planned |
 
 ### What phases 4–7 will add
