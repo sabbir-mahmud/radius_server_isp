@@ -3,8 +3,13 @@
 Working notes for taking this project from a CRUD record-keeping app to a system that
 actively provisions and enforces internet service on MikroTik routers.
 
-**Full PRD with diagrams and UI mockups:**
-https://claude.ai/code/artifact/08635ccb-3c47-40f8-a389-01f2e80bb333
+**Full PRD:** [`prd.md`](prd.md) — scope, architecture, data model, RouterOS
+mapping, safety rails and risks, with diagrams.
+
+A rendered version with styled UI mockups also exists at
+https://claude.ai/code/artifact/08635ccb-3c47-40f8-a389-01f2e80bb333 — but
+`prd.md` is the copy that ships with the repository and is the one to keep
+current.
 
 ---
 
