@@ -47,10 +47,11 @@ class TailwindFormMixin:
             if name in MONO_FIELDS:
                 css += ' font-mono'
 
-            # error state is visible at the field, not only in a summary
-            if self.is_bound and self.errors.get(name):
-                css += ' border-state-suspended'
-
+            # Error styling deliberately happens in ui/field.html, not here.
+            # Reading self.errors during __init__ forces a full clean before
+            # subclasses have finished their own __init__, so any clean_*()
+            # touching an attribute set after super().__init__() blows up with
+            # AttributeError. Rendering time is late enough and always correct.
             widget.attrs['class'] = f'{existing} {css}'.strip()
 
             if isinstance(widget, forms.DateInput):

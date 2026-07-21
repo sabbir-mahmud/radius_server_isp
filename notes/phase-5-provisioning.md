@@ -69,9 +69,9 @@ edit per subscriber. Repricing 800 subscribers on the 10 Mbps plan is a handful 
 calls, and there is no partial-failure state where some subscribers got the new speed and
 others didn't.
 
-- [ ] `ensure_profile(package)` — creates or updates the profile, tagged
-- [ ] Profile sync runs on package save, across all enabled routers
-- [ ] A new router gets all active package profiles on first provision
+- [x] `ensure_profile(package)` — creates or updates the profile, tagged
+- [x] Profile sync runs on package save, across all enabled routers
+- [x] A new router gets all active package profiles on first provision
 
 ### 5.2 Rate limit construction
 
@@ -86,8 +86,8 @@ def rate_limit(package) -> str:
 **This is a trap.** Getting the order backwards ships everyone a 10 Mbps upload and a
 2 Mbps download, and it will be reported as "the internet is slow," not as a config bug.
 
-- [ ] Built in exactly **one** function, used everywhere
-- [ ] Unit test asserting the order explicitly
+- [x] Built in exactly **one** function, used everywhere
+- [x] Unit test asserting the order explicitly
 - [ ] Verified against real hardware before the phase closes — set a known package, connect
       a test client, run a speed test, confirm the direction
 
@@ -113,10 +113,10 @@ class RouterAdapter:
     def list_owned(self, kind: str) -> list[dict]: ...
 ```
 
-- [ ] All idempotent — running twice changes nothing the second time
-- [ ] All tagged on create
-- [ ] `provision_subscriber(pk)` task reads desired state and calls the right sequence
-- [ ] Updates `sync_state` and `last_synced_at`; writes a `ServiceEvent` with the raw
+- [x] All idempotent — running twice changes nothing the second time
+- [x] All tagged on create
+- [x] `provision_subscriber(pk)` task reads desired state and calls the right sequence
+- [x] Updates `sync_state` and `last_synced_at`; writes a `ServiceEvent` with the raw
       RouterOS response in `payload`
 
 > **Disabling is not disconnecting.** Setting `disabled=yes` on a PPPoE secret stops the
@@ -128,40 +128,40 @@ class RouterAdapter:
 
 The address-list approach only works if a rule actually drops that list.
 
-- [ ] Document the required rule; it is infrastructure, not something we create per-subscriber:
+- [x] Document the required rule; it is infrastructure, not something we create per-subscriber:
       `/ip/firewall/filter add chain=forward src-address-list=ispms-suspended action=drop`
-- [ ] Adapter **verifies the rule exists** on connect and refuses to suspend static-IP
+- [x] Adapter **verifies the rule exists** on connect and refuses to suspend static-IP
       subscribers on a router where it is missing — silently adding an IP to a list nothing
       enforces means the subscriber stays online while the UI says suspended
-- [ ] Consider a walled-garden redirect instead of a plain drop, so suspended customers see
+- [x] Consider a walled-garden redirect instead of a plain drop, so suspended customers see
       a "please pay your bill" page rather than a dead connection
 
 ### 5.5 Dry-run mode
 
-- [ ] Default **on** for new routers (already the P1 model default)
-- [ ] Adapter performs every read, logs writes instead of executing them
-- [ ] Dry-run writes produce a readable diff: what exists, what would change
-- [ ] Diff viewable per router and per subscriber in the UI
-- [ ] Turning dry-run off is a permissioned action that writes a `ServiceEvent`
+- [x] Default **on** for new routers (already the P1 model default)
+- [x] Adapter performs every read, logs writes instead of executing them
+- [x] Dry-run writes produce a readable diff: what exists, what would change
+- [x] Diff viewable per router and per subscriber in the UI
+- [x] Turning dry-run off is a permissioned action that writes a `ServiceEvent`
 
 ### 5.6 Job model and failure handling
 
-- [ ] `ProvisioningJob` — subscriber, router, action, state, attempts, last error, timestamps
-- [ ] Retry with exponential backoff on `RouterUnreachable`; **do not** retry
+- [x] `ProvisioningJob` — subscriber, router, action, state, attempts, last error, timestamps
+- [x] Retry with exponential backoff on `RouterUnreachable`; **do not** retry
       `RouterRejected` (the router said no; retrying will not change its mind)
-- [ ] Dead-letter view an operator can see and retry from
-- [ ] Per-router rate limiting so bulk work cannot saturate a CPU-limited device and take
+- [x] Dead-letter view an operator can see and retry from
+- [x] Per-router rate limiting so bulk work cannot saturate a CPU-limited device and take
       a POP offline
-- [ ] Jobs for the same subscriber serialize; never two workers provisioning one subscriber
+- [x] Jobs for the same subscriber serialize; never two workers provisioning one subscriber
 
 ### 5.7 Reconciler
 
 Celery beat, every 15 minutes per router.
 
-- [ ] Pull all owned objects: `/ppp/secret`, `/queue/simple`, `/ppp/profile`, address-lists
-- [ ] Diff against desired state
-- [ ] Apply the policy below
-- [ ] Record drift count as a dashboard KPI; alert on sustained drift
+- [x] Pull all owned objects: `/ppp/secret`, `/queue/simple`, `/ppp/profile`, address-lists
+- [x] Diff against desired state
+- [x] Apply the policy below
+- [x] Record drift count as a dashboard KPI; alert on sustained drift
 
 | Drift | Risk | Action |
 |-------|------|--------|
@@ -176,10 +176,10 @@ Celery beat, every 15 minutes per router.
 The P4 import report listed what is already on each router. Adopting those is how existing
 subscribers come under management.
 
-- [ ] Explicit, human-approved action — never automatic
-- [ ] Adopting means: match to a subscriber, add the ownership tag, set `sync_state`
-- [ ] Show exactly what will change before confirming
-- [ ] Reversible: un-adopting removes the tag and leaves the object untouched
+- [x] Explicit, human-approved action — never automatic
+- [x] Adopting means: match to a subscriber, add the ownership tag, set `sync_state`
+- [x] Show exactly what will change before confirming
+- [x] Reversible: un-adopting removes the tag and leaves the object untouched
 
 ---
 
@@ -210,13 +210,13 @@ apps/subscribers/services.py   transition() now actually provisions
 ## Exit criteria
 
 - [ ] Subscriber created in Django appears correctly on a lab router, both connection types
-- [ ] A hand-made, untagged secret survives a full reconciler pass untouched
+- [x] A hand-made, untagged secret survives a full reconciler pass untouched
 - [ ] Rate-limit direction verified with a real speed test
-- [ ] Package speed change propagates via profile edit, not per-subscriber writes
+- [x] Package speed change propagates via profile edit, not per-subscriber writes
 - [ ] Suspend drops the live session, verified by watching a connected client disconnect
-- [ ] Static-IP suspend refuses to run on a router lacking the firewall rule
+- [x] Static-IP suspend refuses to run on a router lacking the firewall rule
 - [ ] Dry-run diff is accurate: what it predicted matches what happens when writes are on
-- [ ] Failed jobs retry, then land in the dead-letter view
+- [x] Failed jobs retry, then land in the dead-letter view
 
 ## Risks
 

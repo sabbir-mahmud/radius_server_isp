@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% load core_extras %}
+
+{% block title %}Collect payment{% endblock %}
+{% block header %}Collect payment{% endblock %}
+
+{% block content %}
+{% comment %}
+  Built for a collector standing at a customer's door on a mid-range phone,
+  one-handed, possibly on a bad connection. Target: search to confirmation in
+  under 20 seconds. Everything here is sized for that, not for a desk.
+{% endcomment %}
+<div class="mx-auto flex max-w-lg flex-col gap-5">
+
+  {% if not invoice %}
+    <form method="get" class="flex flex-col gap-2">
+      <label for="q" class="font-mono text-[10px] uppercase tracking-wider text-muted">
+        Find subscriber
+      </label>
+      <div class="flex gap-2">
+        <input id="q" name="q" value="{{ query }}" autofocus autocomplete="off"
+               inputmode="search" placeholder="Name, account no or phone"
+               class="min-w-0 flex-1 rounded-card border border-line bg-surface px-3 py-3
+                      text-base text-ink focus:border-brass focus:outline-none
+                      focus:ring-1 focus:ring-brass">
+        <button type="submit"
+                class="rounded-card bg-brass px-5 py-3 text-base font-medium text-brass-ink">
+          Find
+        </button>
+      </div>
+    </form>
+
+    {% if results %}
+      <ul class="flex flex-col gap-2">
+        {% for sub in results %}
+          <li class="rounded-card border border-line bg-surface p-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="truncate font-medium text-ink">{{ sub.name }}</p>
+                <p class="val text-xs text-muted">
+                  {{ sub.account_no }} · {{ sub.phone }}
+                </p>
+                <p class="mt-1">{% include "ui/pill.html" with state=sub.service_state %}</p>
+              </div>
+              <div class="shrink-0 text-right">
+                {% with unpaid=sub.invoices.all|first %}
+                  {% if unpaid and unpaid.balance > 0 %}
+                    <a href="{% url 'billing:collect-invoice' unpaid.pk %}"
+                       class="inline-block rounded-card bg-brass px-4 py-2.5 text-sm
+                              font-medium text-brass-ink">
+                      ৳{{ unpaid.balance|floatformat:0 }}
+                    </a>
+                  {% elif perms.billing.add_invoice %}
+                    <form method="post" action="{% url 'billing:raise-invoice' sub.pk %}">
+                      {% csrf_token %}
+                      <button class="rounded-card border border-line-2 px-4 py-2.5 text-sm text-ink-2">
+                        Raise invoice
+                      </button>
+                    </form>
+                  {% endif %}
+                {% endwith %}
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% elif query %}
+      {% include "ui/empty.html" with title="No subscriber matches that" description="Try the account number or the phone number instead." %}
+    {% endif %}
+
+  {% else %}
+    {# --- confirm and record --- #}
+    <div class="rounded-card border border-line bg-surface p-5">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="truncate text-lg font-semibold text-ink">{{ subscriber.name }}</p>
+          <p class="val text-xs text-muted">
+            {{ subscriber.account_no }} · {{ subscriber.phone }}
+          </p>
+        </div>
+        {% include "ui/pill.html" with state=subscriber.service_state %}
+      </div>
+
+      <dl class="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">
+        <div>
+          <dt class="text-xs text-muted">Invoice</dt>
+          <dd class="val text-sm">{{ invoice.number }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-muted">Package</dt>
+          <dd class="text-sm">{{ subscriber.package.name }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-muted">Total</dt>
+          <dd class="val text-sm">৳{{ invoice.total|floatformat:0 }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-muted">Balance due</dt>
+          <dd class="val text-base font-semibold
+                     {% if invoice.balance > 0 %}text-state-suspended{% else %}text-state-active{% endif %}">
+            ৳{{ invoice.balance|floatformat:0 }}
+          </dd>
+        </div>
+      </dl>
+    </div>
+
+    <form method="post" x-data="{ method: 'cash' }" class="flex flex-col gap-4">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="rounded-card border border-state-suspended bg-state-suspended-bg px-4 py-3">
+          {% for e in form.non_field_errors %}
+            <p class="text-sm text-state-suspended">{{ e }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="flex flex-col gap-1.5">
+        <label for="{{ form.amount.id_for_label }}"
+               class="font-mono text-[10px] uppercase tracking-wider text-muted">
+          Amount received
+        </label>
+        {{ form.amount }}
+        {% for e in form.amount.errors %}
+          <p class="text-xs text-state-suspended">{{ e }}</p>
+        {% endfor %}
+      </div>
+
+      <div @change="method = $event.target.value">
+        {% include "ui/field.html" with field=form.method %}
+      </div>
+
+      <template x-if="method !== 'cash' && method !== 'adjustment'">
+        <div>{% include "ui/field.html" with field=form.reference %}</div>
+      </template>
+
+      {% include "ui/field.html" with field=form.note %}
+
+      {% comment %}
+        Pinned to the bottom of the viewport on a phone. The whole flow is
+        meant to take under 20 seconds one-handed, and scrolling to find the
+        confirm button is exactly the friction that breaks that.
+      {% endcomment %}
+      <div class="sticky bottom-0 flex flex-col gap-2 border-t border-line
+                  bg-canvas pt-3 pb-3 sm:static sm:border-0 sm:bg-transparent
+                  sm:p-0">
+        <button type="submit"
+                class="rounded-card bg-brass px-5 py-4 text-base font-semibold text-brass-ink">
+          Record ৳<span class="tnum">{{ invoice.balance|floatformat:0 }}</span>
+        </button>
+        <a href="{% url 'billing:collect' %}"
+           class="py-1 text-center text-sm text-muted">Cancel</a>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

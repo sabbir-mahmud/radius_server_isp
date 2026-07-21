@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Collection sheet{% endblock %}
+{% block header %}Collection sheet{% endblock %}
+{% block content %}
+<div class="flex flex-col gap-5">
+
+  <div>
+    <h1 class="text-lg font-semibold">Next {{ days }} days, by POP</h1>
+    <p class="mt-0.5 text-sm text-muted">
+      {{ count }} subscriber{{ count|pluralize }} · ৳{{ total|floatformat:0 }} expected.
+      Grouped by POP so a round covers one area instead of criss-crossing the city.
+    </p>
+  </div>
+
+  <form method="get" class="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-4">
+    <label class="flex flex-col gap-1.5">
+      <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Horizon</span>
+      <select name="days" class="rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink">
+        <option value="3" {% if days == 3 %}selected{% endif %}>3 days</option>
+        <option value="7" {% if days == 7 %}selected{% endif %}>7 days</option>
+        <option value="14" {% if days == 14 %}selected{% endif %}>14 days</option>
+        <option value="30" {% if days == 30 %}selected{% endif %}>30 days</option>
+      </select>
+    </label>
+    <button type="submit" class="rounded-card border border-line-2 px-3.5 py-2 text-sm text-ink">Update</button>
+    <button type="button" onclick="window.print()"
+            class="rounded-card border border-line-2 px-3.5 py-2 text-sm text-ink-2">Print</button>
+  </form>
+
+  {% for group in groups %}
+    <section class="overflow-hidden rounded-card border border-line bg-surface">
+      <header class="flex items-center justify-between border-b border-line-2 bg-surface-2 px-4 py-2.5">
+        <h2 class="text-sm font-semibold text-ink">{{ group.pop }}</h2>
+        <p class="val text-sm text-muted">{{ group.rows|length }} stop{{ group.rows|length|pluralize }} · ৳{{ group.total|floatformat:0 }}</p>
+      </header>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[700px] text-sm">
+          <thead>
+            <tr class="border-b border-line [&>th]:px-4 [&>th]:py-2 [&>th]:font-mono [&>th]:text-[10px] [&>th]:font-medium [&>th]:uppercase [&>th]:tracking-wider [&>th]:text-muted">
+              <th>Account</th><th>Name</th><th>Phone</th><th>Address</th><th>Expires</th><th>Owed</th><th>Service</th>
+            </tr>
+          </thead>
+          <tbody class="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0 [&_td]:px-4 [&_td]:py-2.5">
+            {% for row in group.rows %}
+              <tr class="hover:bg-surface-2">
+                <td class="val text-muted">{{ row.subscriber.account_no }}</td>
+                <td><a href="{% url 'subscribers:detail' row.subscriber.pk %}" class="text-brass hover:underline">{{ row.subscriber.name }}</a></td>
+                <td class="val text-ink-2">{{ row.subscriber.phone }}</td>
+                <td class="text-muted">{{ row.subscriber.address|truncatechars:40 }}</td>
+                <td class="val text-muted">{{ row.subscriber.expires_at|date:"j M" }}</td>
+                <td class="val tnum {% if row.owed %}text-ink{% else %}text-muted{% endif %}">৳{{ row.owed|floatformat:0 }}</td>
+                <td>{% include "ui/pill.html" with state=row.subscriber.service_state %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% empty %}
+    {% include "ui/empty.html" with title="Nothing due" description="No subscriber expires in this window." %}
+  {% endfor %}
+</div>
+{% endblock %}

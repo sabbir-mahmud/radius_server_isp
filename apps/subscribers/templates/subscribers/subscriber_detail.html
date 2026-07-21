@@ -172,6 +172,41 @@
         </dl>
       </section>
 
+      {% if perms.network.view_provisioningjob and jobs %}
+      <section class="rounded-card border border-line bg-surface p-5">
+        <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Router writes</h2>
+        <p class="mt-2 text-xs text-muted">
+          What provisioning last did on {{ subscriber.router.name }} — or, on a dry-run
+          router, what it would have done.
+        </p>
+        <ul class="mt-3 flex flex-col divide-y divide-line text-sm">
+          {% for job in jobs %}
+            <li class="py-2.5">
+              <div class="flex items-center justify-between gap-3">
+                <span class="val text-xs text-muted">{{ job.created_at|date:"j M H:i" }}</span>
+                {% if job.dry_run %}
+                  {% include "ui/pill.html" with state="dry_run" label="Would write" %}
+                {% else %}
+                  {% include "ui/pill.html" with state=job.state %}
+                {% endif %}
+              </div>
+              {% if job.error %}
+                <p class="mt-1 text-xs text-state-suspended">{{ job.error|truncatechars:140 }}</p>
+              {% endif %}
+              {% for change in job.diff|slice:":6" %}
+                <p class="val mt-1 text-xs text-muted">
+                  {{ change.op }} {{ change.path }}
+                  {% if change.fields %}<span class="text-ink-2">{{ change.fields|truncatechars:70 }}</span>{% endif %}
+                </p>
+              {% empty %}
+                <p class="mt-1 text-xs text-muted">No changes — the router already matched.</p>
+              {% endfor %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
       {% if perms.subscribers.change_subscriber %}
       <section class="rounded-card border border-line bg-surface p-5">
         <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Service state</h2>
@@ -180,13 +215,20 @@
         </p>
         <div class="mt-3 flex flex-col gap-2">
           {% if subscriber.service_state != 'active' and subscriber.service_state != 'terminated' %}
-            <form method="post" action="{% url 'subscribers:change-state' subscriber.pk 'active' %}">
+            <form method="post" action="{% url 'subscribers:change-state' subscriber.pk 'active' %}"
+                  class="flex flex-col gap-2">
               {% csrf_token %}
-              <input type="hidden" name="reason" value="manual restore">
+              <input type="text" name="reason" required autocomplete="off"
+                     placeholder="Reason — e.g. promised payment Thursday"
+                     class="w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink">
               <button class="w-full rounded-card border border-state-active px-3 py-2 text-sm
                              font-medium text-state-active hover:bg-state-active-bg">
                 Restore service
               </button>
+              <p class="text-xs text-muted">
+                Restores without a payment and extends the expiry by a few days, so the next
+                sweep does not immediately cut them off again.
+              </p>
             </form>
           {% endif %}
 
@@ -204,7 +246,7 @@
         {% url 'subscribers:change-state' subscriber.pk 'suspended' as suspend_url %}
         {% url 'subscribers:detail' subscriber.pk as cancel_url %}
         <div id="suspend">
-          {% include "ui/confirm.html" with action_url=suspend_url cancel_url=cancel_url verb="Suspend service" phrase=subscriber.account_no title="Suspend this subscriber?" description="Their PPPoE session is dropped immediately and they lose internet until service is restored." %}
+          {% include "ui/confirm.html" with action_url=suspend_url cancel_url=cancel_url verb="Suspend service" phrase=subscriber.account_no reason_field=1 reason_placeholder="e.g. non-payment after three reminders" title="Suspend this subscriber?" description="Their PPPoE session is dropped immediately and they lose internet until service is restored." %}
         </div>
       {% endif %}
       {% endif %}

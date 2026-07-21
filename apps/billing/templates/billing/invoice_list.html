@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Invoices{% endblock %}
+{% block header %}Invoices{% endblock %}
+{% block content %}
+<div class="flex flex-col gap-5">
+  <div class="flex flex-wrap items-baseline justify-between gap-3">
+    <div>
+      <h1 class="text-lg font-semibold">Invoices</h1>
+      <p class="mt-0.5 text-sm text-muted">Bills raised per billing period.</p>
+    </div>
+    {% if perms.billing.add_payment %}
+      <a href="{% url 'billing:collect' %}"
+         class="rounded-card bg-brass px-3.5 py-2 text-sm font-medium text-brass-ink">Collect payment</a>
+    {% endif %}
+  </div>
+
+  <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-4">
+    {% include "ui/kpi.html" with key="Unpaid" value=totals.unpaid %}
+    {% include "ui/kpi.html" with key="Partial" value=totals.partial warn=totals.partial %}
+    {% include "ui/kpi.html" with key="Overdue" value=totals.overdue alert=totals.overdue %}
+    {% include "ui/kpi.html" with key="Arrears" value=arrears|floatformat:0 detail="taka outstanding" %}
+  </div>
+
+  <div class="overflow-hidden rounded-card border border-line bg-surface">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[720px] text-sm">
+        <thead>
+          <tr class="border-b border-line-2 bg-surface-2 [&>th]:px-4 [&>th]:py-2.5 [&>th]:font-mono [&>th]:text-[10px] [&>th]:font-medium [&>th]:uppercase [&>th]:tracking-wider [&>th]:text-muted">
+            <th>Number</th><th>Subscriber</th><th>Issued</th><th>Due</th><th>Total</th><th>Balance</th><th>Status</th><th class="text-right">&nbsp;</th>
+          </tr>
+        </thead>
+        <tbody class="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0 [&_td]:px-4 [&_td]:py-2.5">
+          {% for invoice in invoices %}
+            <tr class="hover:bg-surface-2">
+              <td class="val font-medium text-ink">{{ invoice.number }}</td>
+              <td class="text-ink-2">{{ invoice.subscriber.name }}</td>
+              <td class="val text-muted">{{ invoice.issue_date|date:"j M" }}</td>
+              <td class="val {% if invoice.is_overdue %}text-state-suspended{% else %}text-muted{% endif %}">{{ invoice.due_date|date:"j M" }}</td>
+              <td class="val text-ink-2">৳{{ invoice.total|floatformat:0 }}</td>
+              <td class="val text-ink-2">৳{{ invoice.balance|floatformat:0 }}</td>
+              <td>{% include "ui/pill.html" with state=invoice.status %}</td>
+              <td class="text-right whitespace-nowrap">
+                {% if invoice.balance > 0 and perms.billing.add_payment %}
+                  <a href="{% url 'billing:collect-invoice' invoice.pk %}" class="text-brass hover:underline">Collect</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="p-0">{% include "ui/empty.html" with title="No invoices yet" description="Invoices are raised automatically before a subscription period ends." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% if is_paginated %}{% include "ui/pagination.html" %}{% endif %}
+</div>
+{% endblock %}

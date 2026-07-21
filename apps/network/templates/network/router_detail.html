@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{{ router.name }}{% endblock %}
+{% block header %}{{ router.name }}{% endblock %}
+{% block content %}
+<div class="flex flex-col gap-5">
+
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <h1 class="text-lg font-semibold">{{ router.name }}</h1>
+        {% include "ui/pill.html" with state=router.status %}
+      </div>
+      <p class="mt-1 val text-xs text-muted">
+        {{ router.host }}:{{ router.api_port }}
+        {% if router.pop %} · {{ router.pop.name }}{% endif %}
+        {% if router.routeros_version %} · RouterOS {{ router.routeros_version }}{% endif %}
+      </p>
+    </div>
+    {% if perms.network.change_router %}
+      <div class="flex flex-wrap gap-2">
+        <form method="post" action="{% url 'network:router-test' router.pk %}">{% csrf_token %}
+          <button class="rounded-card border border-line-2 px-3.5 py-2 text-sm text-ink-2 hover:bg-surface-2">Test connection</button>
+        </form>
+        <a href="{% url 'network:router-import' router.pk %}" class="rounded-card border border-line-2 px-3.5 py-2 text-sm text-ink-2 hover:bg-surface-2">Import report</a>
+        <form method="post" action="{% url 'network:router-reconcile' router.pk %}">{% csrf_token %}
+          <input type="hidden" name="heal" value="no">
+          <button class="rounded-card border border-line-2 px-3.5 py-2 text-sm text-ink-2 hover:bg-surface-2">Check drift</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if router.dry_run %}
+    <div class="rounded-card border border-state-grace bg-state-grace-bg px-4 py-3 text-sm text-state-grace">
+      <strong>Dry run is on.</strong> Provisioning reads this router and records what it
+      would write, but changes nothing. Read the diff before turning it off.
+      {% if perms.network.change_router_credentials %}
+        <form method="post" action="{% url 'network:router-dry-run' router.pk %}"
+              class="mt-3 flex flex-wrap items-center gap-2">
+          {% csrf_token %}
+          <input type="text" name="reason" required
+                 placeholder="Reason — e.g. diff reviewed for one week, going live"
+                 class="min-w-64 flex-1 rounded-card border border-line bg-surface px-3 py-1.5 text-sm text-ink">
+          <button type="submit"
+                  class="rounded-card border border-state-suspended px-3 py-1.5 text-sm font-medium text-state-suspended">
+            Enable writes
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="rounded-card border border-line bg-surface px-4 py-3 text-sm">
+      <strong class="text-ink">Writes are enabled.</strong>
+      <span class="text-muted">Provisioning changes real configuration on this router.</span>
+      {% if perms.network.change_router_credentials %}
+        <form method="post" action="{% url 'network:router-dry-run' router.pk %}" class="mt-3">
+          {% csrf_token %}
+          <input type="hidden" name="dry_run" value="on">
+          <button type="submit"
+                  class="rounded-card border border-line-2 px-3 py-1.5 text-sm text-ink-2">
+            Return to dry run
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+  {% if router.uses_plaintext_api %}
+    <div class="rounded-card border border-state-grace bg-state-grace-bg px-4 py-3 text-sm text-state-grace">
+      This router uses the plain API on port {{ router.api_port }}, which sends the
+      password unencrypted. Prefer API-SSL on 8729.
+    </div>
+  {% endif %}
+
+  <div class="grid gap-5 lg:grid-cols-3">
+    <div class="lg:col-span-2 flex flex-col gap-5">
+      <section class="rounded-card border border-line bg-surface p-5">
+        <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Live</h2>
+        {% if latest %}
+          <dl class="mt-3 grid gap-4 sm:grid-cols-4">
+            <div><dt class="text-xs text-muted">Sessions</dt><dd class="val mt-0.5 text-lg font-semibold">{{ latest.active_sessions }}</dd></div>
+            <div><dt class="text-xs text-muted">Matched</dt><dd class="val mt-0.5 text-lg font-semibold">{{ latest.matched_sessions }}</dd></div>
+            <div><dt class="text-xs text-muted">CPU</dt><dd class="val mt-0.5 text-lg font-semibold">{{ latest.cpu_load|default:"—" }}%</dd></div>
+            <div><dt class="text-xs text-muted">Uptime</dt><dd class="val mt-0.5 text-sm">{{ latest.uptime|default:"—" }}</dd></div>
+          </dl>
+          <p class="mt-3 text-xs text-muted">Polled {{ latest.created_at|timesince }} ago in {{ latest.took_ms }}ms.</p>
+        {% else %}
+          {% include "ui/empty.html" with title="Not polled yet" description="Run Test connection, or wait for the poller." %}
+        {% endif %}
+      </section>
+
+      <section class="rounded-card border border-line bg-surface p-5">
+        <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Recent polls</h2>
+        <ul class="mt-3 flex flex-col divide-y divide-line">
+          {% for s in snapshots %}
+            <li class="flex items-baseline justify-between gap-3 py-2 text-sm">
+              <span class="val text-xs text-muted">{{ s.created_at|date:"j M H:i:s" }}</span>
+              {% if s.reachable %}
+                <span class="flex-1 text-ink-2">{{ s.active_sessions }} sessions · CPU {{ s.cpu_load|default:"—" }}%</span>
+                {% include "ui/pill.html" with state="reachable" label="Up" %}
+              {% else %}
+                <span class="flex-1 truncate text-state-suspended">{{ s.error }}</span>
+                {% include "ui/pill.html" with state="unreachable" label="Down" %}
+              {% endif %}
+            </li>
+          {% empty %}
+            <li class="py-3 text-sm text-muted">No polls recorded.</li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+
+    <div class="flex flex-col gap-5">
+      <section class="rounded-card border border-line bg-surface p-5">
+        <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Configuration</h2>
+        <dl class="mt-3 flex flex-col gap-3">
+          <div><dt class="text-xs text-muted">Subscribers</dt><dd class="val mt-0.5">{{ subscriber_count }}</dd></div>
+          <div><dt class="text-xs text-muted">Board</dt><dd class="mt-0.5 text-sm">{{ router.board_name|default:"unknown" }}</dd></div>
+          <div><dt class="text-xs text-muted">Transport</dt><dd class="mt-0.5 text-sm">{% if router.use_tls %}API-SSL{% else %}Plain API{% endif %}</dd></div>
+          <div><dt class="text-xs text-muted">Last reconciled</dt><dd class="val mt-0.5 text-sm">{% if router.last_reconciled_at %}{{ router.last_reconciled_at|timesince }} ago{% else %}never{% endif %}</dd></div>
+        </dl>
+      </section>
+
+      <section class="rounded-card border border-line bg-surface p-5">
+        <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Recent provisioning</h2>
+        <ul class="mt-3 flex flex-col divide-y divide-line">
+          {% for job in recent_jobs %}
+            <li class="py-2 text-sm">
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="truncate text-ink-2">{{ job.subscriber.name }}</span>
+                {% include "ui/pill.html" with state=job.state %}
+              </div>
+              <p class="val text-xs text-muted">{{ job.created_at|date:"j M H:i" }} · {{ job.diff|length }} change(s){% if job.dry_run %} · dry run{% endif %}</p>
+            </li>
+          {% empty %}
+            <li class="py-3 text-sm text-muted">Nothing provisioned yet.</li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

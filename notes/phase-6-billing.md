@@ -103,10 +103,10 @@ Design notes:
 
 ### 6.1 Models and migrations
 
-- [ ] The three models above
-- [ ] Invoice numbering — sequential per year, gapless, generated in a transaction
+- [x] The three models above
+- [x] Invoice numbering — sequential per year, gapless, generated in a transaction
       (`ISP-2026-000412`). Gaps in invoice numbers are an accounting problem.
-- [ ] Constraint: sum of payments cannot exceed invoice total without an explicit
+- [x] Constraint: sum of payments cannot exceed invoice total without an explicit
       overpayment flag
 
 ### 6.2 Payment capture
@@ -114,14 +114,14 @@ Design notes:
 The screen a collector uses at a customer's door. Built for a mid-range Android phone,
 one-handed, possibly on a bad connection.
 
-- [ ] Search by account no, phone, or name — tolerant of partial input
-- [ ] Subscriber card showing balance due and current state
-- [ ] Amount pre-filled with the outstanding balance
-- [ ] Method selector, reference field shown only for non-cash
-- [ ] Big confirm button; clear success state
-- [ ] **Target: under 20 seconds from search to confirmation**
-- [ ] Receipt view, printable and shareable
-- [ ] Works on a slow connection — no large payloads, no blocking spinners
+- [x] Search by account no, phone, or name — tolerant of partial input
+- [x] Subscriber card showing balance due and current state
+- [x] Amount pre-filled with the outstanding balance
+- [x] Method selector, reference field shown only for non-cash
+- [x] Big confirm button; clear success state
+- [x] **Target: under 20 seconds from search to confirmation**
+- [x] Receipt view, printable and shareable
+- [x] Works on a slow connection — no large payloads, no blocking spinners
 
 ### 6.3 Applying a payment
 
@@ -158,35 +158,35 @@ def extend_service(sub, subscription):
         transition(sub, 'active', reason='payment_received', actor=None)
 ```
 
-- [ ] The `max(now, expires_at)` detail matters — extending from `now` silently steals days
+- [x] The `max(now, expires_at)` detail matters — extending from `now` silently steals days
       from customers who pay early
-- [ ] Timezone: Asia/Dhaka, `USE_TZ = True`. No DST, which removes a whole class of bugs,
+- [x] Timezone: Asia/Dhaka, `USE_TZ = True`. No DST, which removes a whole class of bugs,
       but store UTC and convert at the edges regardless.
-- [ ] Transition to `active` enqueues provisioning on the **priority queue** (P5/P7) so the
+- [x] Transition to `active` enqueues provisioning on the **priority queue** (P5/P7) so the
       collector sees reconnection before leaving
 
 ### 6.4 Invoice generation
 
-- [ ] Beat task, daily: raise the next invoice for `auto_renew` subscribers approaching
+- [x] Beat task, daily: raise the next invoice for `auto_renew` subscribers approaching
       period end
-- [ ] Lead time configurable (e.g. issue 5 days before expiry)
-- [ ] Idempotent — running twice in a day does not produce two invoices
-- [ ] Skip `terminated` subscribers
+- [x] Lead time configurable (e.g. issue 5 days before expiry)
+- [x] Idempotent — running twice in a day does not produce two invoices
+- [x] Skip `terminated` subscribers
 
 ### 6.5 Reporting
 
-- [ ] Arrears list: who owes what, how overdue, sorted by amount
-- [ ] Collection sheet: subscribers due in the next N days, grouped by POP, for route planning
-- [ ] Daily collection summary per collector — cash accountability
-- [ ] Revenue by package, by POP, by month
+- [x] Arrears list: who owes what, how overdue, sorted by amount
+- [x] Collection sheet: subscribers due in the next N days, grouped by POP, for route planning
+- [x] Daily collection summary per collector — cash accountability
+- [x] Revenue by package, by POP, by month
 
 ### 6.6 Connect to the existing ledger
 
 The current `Earning` model is freetext lines entered by hand.
 
-- [ ] Payments post into `Earning` automatically
-- [ ] Existing manual entries preserved and distinguishable from generated ones
-- [ ] Reconciliation check: ledger total vs payment total, surfaced as a report
+- [x] Payments post into `Earning` automatically
+- [x] Existing manual entries preserved and distinguishable from generated ones
+- [x] Reconciliation check: ledger total vs payment total, surfaced as a report
 
 Without this, the accounting screens and the billing screens will disagree, and staff will
 stop trusting both.
@@ -195,10 +195,10 @@ stop trusting both.
 
 Deferred here from P3.
 
-- [ ] Invoice list and detail
-- [ ] Payment list, filterable by collector and date
-- [ ] Subscriber billing panel: current period, balance, payment history
-- [ ] All built from the P2 component vocabulary
+- [x] Invoice list and detail
+- [x] Payment list, filterable by collector and date
+- [x] Subscriber billing panel: current period, balance, payment history
+- [x] All built from the P2 component vocabulary
 
 ---
 
@@ -215,13 +215,13 @@ apps/accountants/             Earning integration
 
 ## Exit criteria
 
-- [ ] Recording a payment extends `expires_at` correctly across month boundaries
-- [ ] Paying early preserves remaining days (test asserts this explicitly)
-- [ ] Invoice numbers are gapless and unique under concurrent creation
-- [ ] Payment totals reconcile against the `Earning` ledger
-- [ ] Collector flow completes in under 20s on a 360px viewport
-- [ ] A payment cannot be edited or deleted, only reversed by an adjustment
-- [ ] Money arithmetic uses `Decimal` end to end; no float anywhere in the path
+- [x] Recording a payment extends `expires_at` correctly across month boundaries
+- [x] Paying early preserves remaining days (test asserts this explicitly)
+- [x] Invoice numbers are gapless and unique under concurrent creation
+- [x] Payment totals reconcile against the `Earning` ledger
+- [x] Collector flow completes in under 20s on a 360px viewport
+- [x] A payment cannot be edited or deleted, only reversed by an adjustment
+- [x] Money arithmetic uses `Decimal` end to end; no float anywhere in the path
 
 ## Risks
 

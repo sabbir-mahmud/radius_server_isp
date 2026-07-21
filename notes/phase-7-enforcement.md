@@ -70,12 +70,12 @@ Key details:
 
 The single most important thing in this phase.
 
-- [ ] Threshold: a sweep that would suspend more than **5% of active subscribers or 25
+- [x] Threshold: a sweep that would suspend more than **5% of active subscribers or 25
       accounts, whichever is lower**, stops and asks
-- [ ] Writes a pending batch record, alerts an owner, **suspends nothing**
-- [ ] Approval UI showing exactly who would be cut and why
-- [ ] Approval is permissioned (`owner` only) and logged
-- [ ] Batch expires if unapproved — stale batches must not execute a day later against
+- [x] Writes a pending batch record, alerts an owner, **suspends nothing**
+- [x] Approval UI showing exactly who would be cut and why
+- [x] Approval is permissioned (`owner` only) and logged
+- [x] Batch expires if unapproved — stale batches must not execute a day later against
       changed data
 
 A clock skew, a botched migration, a timezone conversion bug, or a bad `billing_cycle_days`
@@ -84,38 +84,38 @@ is. The breaker turns a company-ending Saturday into a notification.
 
 ### 7.2 Grace handling
 
-- [ ] `grace` state is fully online — warned, not cut
-- [ ] Dashboard KPI: how many in grace, how many cut in the next 24h
-- [ ] Grace period per subscriber with a global default (P1 model)
-- [ ] Notification hook left as an extension point — SMS is out of scope, but the
+- [x] `grace` state is fully online — warned, not cut
+- [x] Dashboard KPI: how many in grace, how many cut in the next 24h
+- [x] Grace period per subscriber with a global default (P1 model)
+- [x] Notification hook left as an extension point — SMS is out of scope, but the
       transition should call something so it can be wired later
 
 ### 7.3 Suspension path
 
-- [ ] PPPoE: `disabled=yes` **then** `/ppp/active/remove`. Both, always, in that order.
-- [ ] Static IP: add to `ispms-suspended` address-list, after verifying the firewall rule
+- [x] PPPoE: `disabled=yes` **then** `/ppp/active/remove`. Both, always, in that order.
+- [x] Static IP: add to `ispms-suspended` address-list, after verifying the firewall rule
       exists (P5)
-- [ ] Failure to kick the session marks `sync_state='failed'`, not `synced` — a subscriber
+- [x] Failure to kick the session marks `sync_state='failed'`, not `synced` — a subscriber
       whose secret is disabled but whose session is live is **not** suspended
-- [ ] Every suspension writes a `ServiceEvent` with the router response
+- [x] Every suspension writes a `ServiceEvent` with the router response
 
 ### 7.4 Reconnection — the fast path
 
 A collector standing at a customer's door needs this to feel instant.
 
-- [ ] Payment → extend expiry → transition to `active` → enqueue on the **priority queue**
-- [ ] Priority queue jumps ahead of bulk reconciliation work
-- [ ] UI polls the job via HTMX and shows "Reconnected" only on router confirmation
+- [x] Payment → extend expiry → transition to `active` → enqueue on the **priority queue**
+- [x] Priority queue jumps ahead of bulk reconciliation work
+- [x] UI polls the job via HTMX and shows "Reconnected" only on router confirmation
 - [ ] Target: under 10 seconds from payment confirmation to service restored
-- [ ] If the router is unreachable, say so plainly — "payment recorded, reconnection
+- [x] If the router is unreachable, say so plainly — "payment recorded, reconnection
       pending, router unreachable" beats a spinner or a false success
 
 ### 7.5 Manual override
 
-- [ ] Manager can suspend or restore outside the automatic flow
-- [ ] Requires a reason, recorded in `ServiceEvent`
-- [ ] Typed confirmation (P2) — type the account number
-- [ ] An overridden subscriber is flagged so the next sweep does not immediately undo the
+- [x] Manager can suspend or restore outside the automatic flow
+- [x] Requires a reason, recorded in `ServiceEvent`
+- [x] Typed confirmation (P2) — type the account number
+- [x] An overridden subscriber is flagged so the next sweep does not immediately undo the
       override. Decide the semantics explicitly: a manual restore without payment should
       set a short expiry extension rather than a flag the sweep ignores forever.
 
@@ -123,9 +123,9 @@ A collector standing at a customer's door needs this to feel instant.
 
 The gate before this phase is allowed to touch anyone.
 
-- [ ] Sweep runs on schedule, computes every transition, writes what it *would* do
-- [ ] Executes nothing
-- [ ] Daily report comparing predicted suspensions against what staff actually did manually
+- [x] Sweep runs on schedule, computes every transition, writes what it *would* do
+- [x] Executes nothing
+- [x] Daily report comparing predicted suspensions against what staff actually did manually
 - [ ] Run for a **full week** minimum
 - [ ] Any mismatch is investigated before enablement, not explained away
 
@@ -136,44 +136,67 @@ The gate before this phase is allowed to touch anyone.
 3. **Remaining POPs**, one at a time, a few days apart.
 4. Circuit breaker stays on permanently — it is not a rollout tool.
 
-- [ ] Enablement is per-router or per-POP, not global
-- [ ] Kill switch: a single setting that halts all automatic suspension immediately,
+- [x] Enablement is per-router or per-POP, not global
+- [x] Kill switch: a single setting that halts all automatic suspension immediately,
       reachable without a deploy
 
 ### 7.8 Monitoring
 
-- [ ] Dashboard: suspensions today, restorations today, sweep last-run time
-- [ ] Alert if the sweep has not run in 30 minutes — a silently dead beat means non-payers
+- [x] Dashboard: suspensions today, restorations today, sweep last-run time
+- [x] Alert if the sweep has not run in 30 minutes — a silently dead beat means non-payers
       stay online indefinitely
-- [ ] Alert on any `should be active, is suspended` drift (P5 reconciler) — that is a
+- [x] Alert on any `should be active, is suspended` drift (P5 reconciler) — that is a
       paying customer offline
-- [ ] Alert when the breaker trips
-- [ ] Weekly: suspensions that were reversed within 24h, which usually means a billing bug
+- [x] Alert when the breaker trips
+- [x] Weekly: suspensions that were reversed within 24h, which usually means a billing bug
 
 ---
 
 ## Files touched
 
 ```
-apps/subscribers/tasks.py     sweep_expiries
+apps/subscribers/tasks.py     sweep_expiries, batch expiry, health check
 apps/subscribers/breaker.py   circuit breaker + approval batches
-apps/subscribers/services.py  override paths
-apps/network/tasks.py         priority reconnect queue
+apps/subscribers/alerts.py    operational alerts and dashboard KPIs
+apps/subscribers/services.py  manual_restore, priority routing on transition
+apps/subscribers/models.py    EnforcementPolicy, SweepRun, SuspensionBatch,
+                              SuspensionBatchItem, ShadowDecision
+apps/network/tasks.py         reconnect_subscriber (priority queue)
+apps/network/provisioning.py  suspension verification, claim, rate limit
 apps/billing/services.py      payment triggers priority provisioning
-templates/                    approval UI, kill switch, monitoring panels
+templates/                    enforcement console, batch review, shadow report
 ```
+
+## What is done, and what is deliberately not
+
+**Built and tested against the fake:** the sweep and both its transitions,
+the circuit breaker with approval and rejection, batch expiry, shadow mode,
+the kill switch, per-router rollout, disable-then-kick ordering with
+post-kick verification, the priority reconnect queue, manual override
+semantics, and the alert set.
+
+**Not done, and cannot be from a laptop:**
+
+- The shadow week. It is a week of real data, not a code change.
+- Anything requiring hardware — see the checklist in `README.md`.
+- Running on PostgreSQL. The sweep's row locking degrades to nothing on
+  SQLite and says so loudly on every run.
+- Beat observed running unattended.
+
+The gap between "built" and "safe to enable" is entirely operational now,
+which is the intended shape: the code is not what is missing.
 
 ## Exit criteria
 
 - [ ] **A full week in shadow mode where predicted suspensions exactly match what staff
       would have done manually.** Not "close" — exactly, with every difference explained.
-- [ ] Circuit breaker verified by a deliberate test: set a bad expiry on many test
+- [x] Circuit breaker verified by a deliberate test: set a bad expiry on many test
       subscribers, confirm the sweep stops and asks
-- [ ] `NULL` expiry never suspends, asserted by test
+- [x] `NULL` expiry never suspends, asserted by test
 - [ ] Suspension verified end to end: a connected test client actually loses connectivity
 - [ ] Reconnection after payment under 10 seconds on a healthy router
-- [ ] Kill switch halts suspension without a deploy
-- [ ] Sweep-not-running alert fires when beat is stopped
+- [x] Kill switch halts suspension without a deploy
+- [x] Sweep-not-running alert fires when beat is stopped
 
 ## Risks
 

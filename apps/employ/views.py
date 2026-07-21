@@ -1,5 +1,5 @@
 # imports
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.paginator import Paginator
 from django.shortcuts import render
@@ -14,6 +14,9 @@ from .models import Employ, EmployCategory
 
 # Employ Management panel
 @method_decorator(login_required(login_url='login'), name='dispatch')
+@method_decorator(
+    permission_required('employ.view_employ', raise_exception=True),
+    name='dispatch')
 class EmployView(View):
  def get(self, request):
   employs = Employ.objects.all()
@@ -29,6 +32,9 @@ class EmployView(View):
 
 # Employ Create View
 @method_decorator(login_required(login_url='login'), name='dispatch')
+@method_decorator(
+    permission_required('employ.add_employ', raise_exception=True),
+    name='dispatch')
 class EmployCreate(SuccessMessageMixin,CreateView):
  form_class = EmployForm
  template_name = 'dashboard/employ/employ_form.html'
@@ -39,6 +45,9 @@ class EmployCreate(SuccessMessageMixin,CreateView):
 
 # Employ Update View
 @method_decorator(login_required(login_url='login'), name='dispatch')
+@method_decorator(
+    permission_required('employ.change_employ', raise_exception=True),
+    name='dispatch')
 class UpdateEmploy(SuccessMessageMixin,UpdateView):
  model = Employ
  form_class = EmployForm
@@ -49,6 +58,9 @@ class UpdateEmploy(SuccessMessageMixin,UpdateView):
 
 # Employ Delete View
 @method_decorator(login_required(login_url='login'), name='dispatch')
+@method_decorator(
+    permission_required('employ.delete_employ', raise_exception=True),
+    name='dispatch')
 class EmployDelete(SuccessMessageMixin,DeleteView):
  model = Employ
  template_name = 'dashboard/employ/employ_delete_confirm.html'
@@ -59,6 +71,9 @@ class EmployDelete(SuccessMessageMixin,DeleteView):
 
 # Employ Category Management panel
 @method_decorator(login_required(login_url='login'), name='dispatch')
+@method_decorator(
+    permission_required('employ.view_employcategory', raise_exception=True),
+    name='dispatch')
 class EmployCategoryView(View):
  def get(self, request):
   categories = EmployCategory.objects.all()
@@ -72,6 +87,9 @@ class EmployCategoryView(View):
 
 # Employ Category Create View
 @method_decorator(login_required(login_url='login'), name='dispatch')
+@method_decorator(
+    permission_required('employ.add_employcategory', raise_exception=True),
+    name='dispatch')
 class EmployCategoryCreate(SuccessMessageMixin,CreateView):
  form_class = EmployCategoryForm
  template_name = 'dashboard/employ/employ_category_form.html'
@@ -82,6 +100,9 @@ class EmployCategoryCreate(SuccessMessageMixin,CreateView):
 
 # Employ Category Update View
 @method_decorator(login_required(login_url='login'), name='dispatch')
+@method_decorator(
+    permission_required('employ.change_employcategory', raise_exception=True),
+    name='dispatch')
 class UpdateCategoryEmploy(SuccessMessageMixin,UpdateView):
  model = EmployCategory
  form_class = EmployCategoryForm
@@ -92,6 +113,9 @@ class UpdateCategoryEmploy(SuccessMessageMixin,UpdateView):
 
 # Employ Category Delete View
 @method_decorator(login_required(login_url='login'), name='dispatch')
+@method_decorator(
+    permission_required('employ.delete_employcategory', raise_exception=True),
+    name='dispatch')
 class EmployCategoryDelete(SuccessMessageMixin,DeleteView):
  model = EmployCategory
  template_name = 'dashboard/employ/employ_category_delete_form.html'

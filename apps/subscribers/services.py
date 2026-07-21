@@ -10,6 +10,7 @@ import secrets
 import string
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.network.models import record_event
 
@@ -35,11 +36,15 @@ class InvalidTransition(Exception):
 
 
 @transaction.atomic
-def transition(subscriber, to_state, *, reason, actor=None, provision=True):
+def transition(subscriber, to_state, *, reason, actor=None, provision=True,
+               priority=False):
     """Move a subscriber to a new service state.
 
     actor=None means the change was automatic (the expiry sweep), which is
     recorded explicitly rather than inferred.
+
+    priority=True routes the router work to the priority queue — used by the
+    payment path, where somebody is waiting for service to come back.
 
     Returns the ServiceEvent so callers can reference it.
     """
@@ -70,25 +75,57 @@ def transition(subscriber, to_state, *, reason, actor=None, provision=True):
     )
 
     if provision:
-        _enqueue_provisioning(subscriber)
+        _enqueue_provisioning(subscriber, priority=priority)
 
     return event
 
 
-def _enqueue_provisioning(subscriber):
+def _enqueue_provisioning(subscriber, *, priority=False):
     """Hand the router work to a worker.
 
-    A no-op until P5 lands the provisioning task. Router calls never happen
-    inline — a slow or unreachable router must not block the request or stall
-    the expiry sweep.
+    Router calls never happen inline — a slow or unreachable router must not
+    block the request or stall the expiry sweep. on_commit means the worker
+    cannot read the subscriber before this transaction has written it.
     """
-    try:
-        from apps.network.tasks import provision_subscriber
-    except ImportError:
-        logger.debug('provisioning not implemented yet (P5); skipping')
-        return
+    from apps.network.tasks import provision_subscriber, reconnect_subscriber
 
-    transaction.on_commit(lambda: provision_subscriber.delay(subscriber.pk))
+    task = reconnect_subscriber if priority else provision_subscriber
+    transaction.on_commit(lambda: task.delay(subscriber.pk))
+
+
+@transaction.atomic
+def manual_restore(subscriber, *, actor, reason, days=None):
+    """Put a subscriber back online by hand, without a payment.
+
+    The override problem, stated explicitly because getting it wrong is
+    subtle: a manual restore that only changes service_state is undone by
+    the next sweep fifteen minutes later, because expires_at is still in the
+    past. The obvious fix — an "ignore me" flag — is worse, because it means
+    the subscriber never expires again and nobody remembers why.
+
+    So a manual restore buys a short, visible extension instead. The sweep
+    stays in charge; the subscriber comes back for a few days; and when
+    those days run out they lapse normally like everyone else.
+    """
+    from django.conf import settings
+
+    days = days or getattr(settings, 'MANUAL_RESTORE_DAYS', 3)
+    now = timezone.now()
+
+    base = max(now, subscriber.expires_at or now)
+    subscriber.expires_at = base + timezone.timedelta(days=days)
+    subscriber.save(update_fields=['expires_at', 'updated'])
+
+    event = transition(subscriber, Subscriber.State.ACTIVE,
+                       reason=reason, actor=actor, priority=True)
+
+    record_event(
+        subject=subscriber, action='manual_restore', actor=actor,
+        reason=reason,
+        payload={'extended_days': days,
+                 'expires_at': subscriber.expires_at.isoformat()},
+    )
+    return event
 
 
 def generate_pppoe_password(length=12):

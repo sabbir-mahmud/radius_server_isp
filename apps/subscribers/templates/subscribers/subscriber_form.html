@@ -65,9 +65,15 @@
         {% include "ui/field.html" with field=form.pop %}
         {% include "ui/field.html" with field=form.onu %}
         {% include "ui/field.html" with field=form.grace_days %}
-        <div class="flex items-center gap-2 pt-6">
-          {{ form.auto_renew }}
-          <label for="{{ form.auto_renew.id_for_label }}" class="text-sm text-ink-2">
+        {% comment %}
+        min-h-11 on the label so the whole row is a 44px tap target; the
+        checkbox alone is 24px, which is fine for a mouse and a mis-tap on
+        a phone.
+        {% endcomment %}
+        <div class="flex items-center pt-6">
+          <label for="{{ form.auto_renew.id_for_label }}"
+                 class="flex min-h-11 items-center gap-2 text-sm text-ink-2">
+            {{ form.auto_renew }}
             {{ form.auto_renew.label }}
           </label>
         </div>

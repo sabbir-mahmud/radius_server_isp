@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Routers{% endblock %}
+{% block header %}Routers{% endblock %}
+{% block content %}
+<div class="flex flex-col gap-5">
+  <div>
+    <h1 class="text-lg font-semibold">Routers</h1>
+    <p class="mt-0.5 text-sm text-muted">MikroTik devices this system provisions against.</p>
+  </div>
+
+  <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-4">
+    {% include "ui/kpi.html" with key="Unreachable" value=counts.down alert=counts.down %}
+    {% include "ui/kpi.html" with key="Auth failed" value=counts.auth alert=counts.auth %}
+    {% include "ui/kpi.html" with key="In dry run" value=counts.dry warn=counts.dry detail="writes disabled" %}
+    {% include "ui/kpi.html" with key="Sync drift" value=drifted alert=drifted detail="needs review" %}
+  </div>
+
+  <div class="overflow-hidden rounded-card border border-line bg-surface">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[780px] text-sm">
+        <thead>
+          <tr class="border-b border-line-2 bg-surface-2 [&>th]:px-4 [&>th]:py-2.5 [&>th]:font-mono [&>th]:text-[10px] [&>th]:font-medium [&>th]:uppercase [&>th]:tracking-wider [&>th]:text-muted">
+            <th>Router</th><th>Host</th><th>POP</th><th>State</th><th>Subscribers</th><th>RouterOS</th><th>Last seen</th>
+          </tr>
+        </thead>
+        <tbody class="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0 [&_td]:px-4 [&_td]:py-2.5">
+          {% for router in routers %}
+            <tr class="hover:bg-surface-2">
+              <td>
+                <a href="{% url 'network:router-detail' router.pk %}" class="font-medium text-ink hover:text-brass">{{ router.name }}</a>
+                <div class="mt-1 flex gap-1.5">
+                  {% if router.dry_run %}{% include "ui/pill.html" with state="dry_run" label="Dry run" %}{% endif %}
+                  {% if router.uses_plaintext_api %}{% include "ui/pill.html" with state="grace" label="Plaintext API" %}{% endif %}
+                  {% if not router.enabled %}{% include "ui/pill.html" with state="inactive" label="Disabled" %}{% endif %}
+                </div>
+              </td>
+              <td class="val text-ink-2">{{ router.host }}:{{ router.api_port }}</td>
+              <td class="text-ink-2">{{ router.pop.name|default:"—" }}</td>
+              <td>{% include "ui/pill.html" with state=router.status %}</td>
+              <td class="val text-ink-2">{{ router.subscriber_count }}</td>
+              <td class="val text-muted">{{ router.routeros_version|default:"—" }}</td>
+              <td class="val text-muted">{% if router.last_seen %}{{ router.last_seen|timesince }} ago{% else %}never{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="p-0">{% include "ui/empty.html" with title="No routers configured" description="Add a router to start provisioning subscribers onto it. New routers default to dry run." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

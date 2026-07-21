@@ -23,10 +23,49 @@ Ordered by dependency. Each phase has its own note with tasks, code sketches, an
 | 1 | [Data model rework](phase-1-data-model.md) | **Done** | P0 |
 | 2 | [Design system & Tailwind setup](phase-2-design-system.md) | **Done** | P0 |
 | 3 | [Full UI redesign](phase-3-ui-redesign.md) | **Done** | P1, P2 |
-| 4 | [Router connectivity — read only](phase-4-router-readonly.md) | Not started | P1 |
-| 5 | [Provisioning — write path](phase-5-provisioning.md) | Not started | P4 |
-| 6 | [Billing & payments](phase-6-billing.md) | Not started | P1 |
-| 7 | [Automatic enforcement](phase-7-enforcement.md) | Not started | P5, P6 |
+| 4 | [Router connectivity — read only](phase-4-router-readonly.md) | **Done (mock-verified)** | P1 |
+| 5 | [Provisioning — write path](phase-5-provisioning.md) | **Done (mock-verified)** | P4 |
+| 6 | [Billing & payments](phase-6-billing.md) | **Done** | P1 |
+| 7 | [Automatic enforcement](phase-7-enforcement.md) | **Built (mock-verified), not enabled** | P5, P6 |
+
+### The checkboxes are now accurate
+
+Every phase note was audited on 2026-07-21 and its checkboxes set against
+the actual code rather than against the status table. Items were ticked only
+where the behaviour was verified — by reading the code, by a test, or by
+running the command. **The 32 items still unchecked are the honest
+remainder**, and they fall into exactly four groups:
+
+| Group | Count | What unblocks it |
+|-------|-------|------------------|
+| Needs real MikroTik hardware | 13 | A lab router or CHR in a VM |
+| Needs a browser (light/dark, 360px, keyboard, timed flows) | 11 | Someone opening the app and looking |
+| Needs PostgreSQL / Redis / beat running | 5 | `docker compose --profile workers up -d` |
+| Needs a week of elapsed time (the shadow week) | 3 | Running it |
+
+Nothing in that list is a missing feature. The audit did find four real code
+gaps, all since closed: the five custom permissions from P0.1 never existed,
+the operations dashboard from P3.2 was deferred to P4 and never picked back
+up, the poller had no per-router concurrency limit, and dry-run could not be
+switched off through the UI at all.
+
+### P7 is built but switched off
+
+Everything in P7 exists and is tested against the fake: sweep, circuit
+breaker, shadow mode, kill switch, per-router rollout flag, suspension
+verification, priority reconnection, manual override, alerts. `EnforcementPolicy`
+ships with `enabled=False, shadow_mode=True`, so a fresh install observes and
+records but disconnects nobody.
+
+Before enabling, in order:
+
+1. Move to PostgreSQL. The sweep degrades to unlocked queries on SQLite and
+   logs a warning every run; overlapping sweeps could double-process a
+   subscriber.
+2. Run a real Redis + worker + beat. Nothing has been observed running
+   unattended.
+3. Turn shadow mode on and read the shadow report daily for a full week.
+4. Enable `enforcement_enabled` on one router, smallest POP first.
 
 ### Deferred out of P0–P3
 
@@ -46,6 +85,28 @@ Carried forward deliberately, not forgotten:
   (`UNASSIGNED-migrated`), since `Clients` had no router column. They must be
   reassigned before P5.
 - **3 legacy client rows are unmigrated**, listed in `migration-unclassified.csv`.
+
+### Phases 4, 5 and 7 have never touched real hardware
+
+Everything is verified against `apps/network/fake.py`, an in-memory RouterOS
+stand-in. That is enough to test ownership tagging, idempotence, dry-run,
+suspension ordering and the drift policy — the logic — but it cannot test
+whether RouterOS actually behaves as assumed.
+
+Still required before enabling writes on a production router:
+
+- Verify the rate-limit direction with a real speed test. The string is
+  `rx/tx` from the *router's* point of view, so `rx` is the subscriber's
+  upload. Reversing it is reported as "slow internet", not as a config bug.
+- Confirm `/ppp/active/remove` actually drops a connected session. The code
+  now re-reads `/ppp/active` after kicking and marks `sync_state='failed'`
+  when the session persists, but the fake cannot tell us what a real device
+  does — only that we handle the bad answer correctly.
+- Test against both RouterOS v6 and v7 if the fleet has both.
+- Run a week of dry-run on one production router and read the diff daily.
+- Confirm the `ispms-suspended` address-list firewall rule really drops
+  traffic. Provisioning refuses to suspend a static-IP subscriber without
+  it, but has never seen it work.
 
 ### Why this order
 
@@ -89,13 +150,17 @@ Tracked here so they don't get lost; each is assigned to a phase.
 
 ## Open decisions
 
-These block P1 and P6. Listed in the PRD §13.
+Listed in the PRD §13. Most now have a code-level default that an operator
+can change without a deploy; what remains open is which value is right here.
 
-1. **PPPoE addressing** — router pool, or fixed address per secret?
-2. **Grace period** — global, per-package, or per-subscriber? (modeled per-subscriber w/ global default)
-3. **Billing anchor** — cycle from payment date, or fixed calendar day of month?
-4. **Partial payments** — does a partial payment restore service?
-5. **Router inventory** — how many, and RouterOS v6 or v7?
+1. **PPPoE addressing** — router pool, or fixed address per secret? *Still open.*
+2. **Grace period** — modeled per-subscriber with a global default. *Settled.*
+3. **Billing anchor** — `BILLING_ANCHOR` setting, `rolling` by default. *Settled in code, unconfirmed with the business.*
+4. **Partial payments** — `BILLING_PARTIAL_RESTORES`, off by default. *Same.*
+5. **Router inventory** — how many, and RouterOS v6 or v7? *Still open, and it gates the hardware checklist above.*
+6. **Manual restore window** — `MANUAL_RESTORE_DAYS`, 3 days. A restore without
+   payment extends the expiry rather than setting a permanent exemption, so
+   the sweep stays in charge. *Settled in code.*
 
 ## Conventions
 

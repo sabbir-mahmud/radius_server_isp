@@ -6,6 +6,14 @@
 #
 # Without this, the app falls back to SQLite and Celery runs eagerly, which
 # is fine for development but not what production looks like.
+#
+# The worker and beat services are in the `workers` profile so `up -d` still
+# gives you just the two backing services by default:
+#
+#   docker compose --profile workers up -d
+#
+# Run them before trusting anything in P7. The expiry sweep is a beat task,
+# and every safety property it has is theoretical until beat is real.
 
 services:
   db:
@@ -33,6 +41,54 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # --- Celery. Both mount the source read-only and share the app image
+  # built from the local Dockerfile-less python base, so there is nothing to
+  # rebuild when code changes — restart the container instead.
+  worker:
+    profiles: ["workers"]
+    image: python:3.14-slim
+    working_dir: /app
+    command: >
+      sh -c "pip install --quiet -r requirements.txt &&
+             celery -A isp_management worker
+             --queues=priority,provisioning,default
+             --concurrency=4 --loglevel=info"
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: postgres://isp:isp@db:5432/isp
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      CELERY_EAGER: "False"
+      DJANGO_SETTINGS_MODULE: isp_management.settings.dev
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    profiles: ["workers"]
+    image: python:3.14-slim
+    working_dir: /app
+    command: >
+      sh -c "pip install --quiet -r requirements.txt &&
+             celery -A isp_management beat
+             --scheduler django_celery_beat.schedulers:DatabaseScheduler
+             --loglevel=info"
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: postgres://isp:isp@db:5432/isp
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_EAGER: "False"
+      DJANGO_SETTINGS_MODULE: isp_management.settings.dev
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
 volumes:
   pgdata:
