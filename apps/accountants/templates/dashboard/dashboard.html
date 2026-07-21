@@ -3,72 +3,225 @@
 {% block title %}Dashboard{% endblock %}
 {% block header %}Dashboard{% endblock %}
 
+{% comment %}
+Ordered by the questions someone actually opens this page with:
+
+  1. Is anything broken?          alerts — only rendered when true
+  2. What is the fleet doing?     the live network panel
+  3. What money moved?            collected today, outstanding, 14-day trend
+  4. Who do I chase?              arrears and who is about to be cut
+  5. The books                    owner-only, deliberately last
+
+Colour follows the design system's rules and adds nothing: brass is the only
+accent, state-* is reserved for service state, and every status carries a
+label so it never depends on colour alone.
+{% endcomment %}
+
 {% block content %}
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-8">
 
-  <div>
-    <h1 class="text-lg font-semibold">Network overview</h1>
-    <p class="mt-0.5 text-sm text-muted">
-      Live router health and session counts arrive in a later phase; these
-      figures come from the database.
-    </p>
-  </div>
+  {# ---- 1. anything broken? ------------------------------------- #}
+  {% if alerts %}
+    <section class="flex flex-col gap-2">
+      {% for alert in alerts %}
+        <div class="flex gap-3 rounded-card border px-4 py-3
+                    {% if alert.level == 'critical' %}border-state-suspended bg-state-suspended-bg{% else %}border-state-grace bg-state-grace-bg{% endif %}">
+          <span class="mt-1.5 size-2 shrink-0 rounded-full
+                       {% if alert.level == 'critical' %}bg-state-suspended{% else %}bg-state-grace{% endif %}"></span>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold {% if alert.level == 'critical' %}text-state-suspended{% else %}text-state-grace{% endif %}">
+              {{ alert.title }}
+            </p>
+            <p class="mt-0.5 text-sm text-ink-2">{{ alert.detail }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
 
-  {# ---- subscribers ---- #}
-  <section class="flex flex-col gap-2.5">
-    <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Subscribers</h2>
-    <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line
-                bg-line sm:grid-cols-3">
-      {% include "ui/kpi.html" with key="Total" value=clients %}
-      {% include "ui/kpi.html" with key="Active" value=active_clients %}
-      {% include "ui/kpi.html" with key="Inactive" value=inactive_clients warn=inactive_clients %}
+  {# ---- 2. live network ------------------------------------------ #}
+  {% if perms.network.view_router %}
+    <section class="flex flex-col gap-3">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 class="text-sm font-semibold text-ink">Network</h2>
+        <span class="font-mono text-[10px] uppercase tracking-wider text-muted">refreshes every 15s</span>
+      </div>
+      <div hx-get="{% url 'network:operations-panel' %}" hx-trigger="load" hx-swap="outerHTML">
+        <div class="rounded-card border border-line bg-surface-2 px-4 py-10 text-center">
+          <p class="text-sm text-muted">Loading network status…</p>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  {# ---- 3. money ------------------------------------------------- #}
+  {% if perms.billing.view_payment %}
+    <section class="flex flex-col gap-3">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 class="text-sm font-semibold text-ink">Money</h2>
+        <a href="{% url 'billing:revenue' %}"
+           class="text-xs text-muted hover:text-ink hover:underline">Revenue report</a>
+      </div>
+
+      <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+
+        {# hero figure: the number the page leads with #}
+        <div class="min-w-0 rounded-card border border-line bg-surface p-5">
+          <p class="font-mono text-[10px] uppercase tracking-wider text-muted">Collected today</p>
+          <p class="mt-2 text-5xl leading-none font-semibold tnum text-ink">
+            ৳{{ collected_today|floatformat:0 }}
+          </p>
+          <p class="mt-3 text-sm text-muted">
+            ৳{{ collected_month|floatformat:0 }} this month
+          </p>
+
+          <dl class="mt-5 flex flex-col gap-2 border-t border-line pt-4">
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-sm text-muted">Outstanding</dt>
+              <dd class="val tnum text-sm text-ink">৳{{ outstanding|floatformat:0 }}</dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-sm text-muted">Past due</dt>
+              <dd class="val tnum text-sm {% if overdue %}text-state-suspended{% else %}text-ink{% endif %}">
+                ৳{{ overdue|floatformat:0 }}
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-sm text-muted">Open invoices</dt>
+              <dd class="val tnum text-sm text-ink">{{ open_invoices }}</dd>
+            </div>
+          </dl>
+        </div>
+
+        {% comment %}
+        14 days of collections. A single series, so one hue and no legend —
+        the heading names it. Bars rather than a line because daily takings
+        are discrete events, not a continuous quantity. Today is the only
+        labelled bar; a value on every bar would be noise.
+        {% endcomment %}
+        <div class="min-w-0 rounded-card border border-line bg-surface p-5">
+          <div class="flex items-baseline justify-between gap-3">
+            <p class="font-mono text-[10px] uppercase tracking-wider text-muted">Collections, last 14 days</p>
+          </div>
+
+          <div class="mt-6 flex h-40 items-end gap-1.5">
+            {% for row in series %}
+              <div class="group relative flex h-full flex-1 flex-col justify-end"
+                   title="{{ row.day|date:'j M' }} — ৳{{ row.total|floatformat:0 }}">
+                {% if row.total %}
+                  <div class="w-full rounded-t-[4px] transition-colors
+                              {% if row.is_today %}bg-brass{% else %}bg-brass/35 group-hover:bg-brass/60{% endif %}"
+                       style="height: {{ row.height|floatformat:1 }}%"></div>
+                {% else %}
+                  <div class="w-full rounded-t-[2px] bg-line-2/60" style="height: 2px"></div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+
+          <div class="mt-2 flex items-baseline justify-between border-t border-line pt-2">
+            <span class="font-mono text-[10px] uppercase tracking-wider text-muted">
+              {{ series.0.day|date:"j M" }}
+            </span>
+            <span class="text-xs text-muted">
+              peak ৳{{ peak|floatformat:0 }}/day
+            </span>
+            <span class="font-mono text-[10px] uppercase tracking-wider text-ink-2">
+              today
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  {# ---- 4. who to chase ------------------------------------------ #}
+  <section class="grid gap-5 lg:grid-cols-2">
+
+    {% if perms.billing.view_invoice %}
+      <div class="min-w-0">
+        <div class="flex items-baseline justify-between gap-3">
+          <h2 class="text-sm font-semibold text-ink">Largest arrears</h2>
+          <a href="{% url 'billing:arrears' %}"
+             class="text-xs text-muted hover:text-ink hover:underline">All arrears</a>
+        </div>
+        <div class="mt-3 overflow-hidden rounded-card border border-line bg-surface">
+          <ul class="divide-y divide-line text-sm">
+            {% for invoice in top_arrears %}
+              <li class="flex items-center justify-between gap-3 px-4 py-3">
+                <div class="min-w-0">
+                  <a href="{% url 'subscribers:detail' invoice.subscriber.pk %}"
+                     class="block truncate text-brass hover:underline">{{ invoice.subscriber.name }}</a>
+                  <p class="val truncate text-xs text-muted">
+                    {{ invoice.subscriber.account_no }} · {{ invoice.subscriber.phone }}
+                  </p>
+                </div>
+                <span class="val tnum shrink-0 font-semibold text-ink">
+                  ৳{{ invoice.owed|floatformat:0 }}
+                </span>
+              </li>
+            {% empty %}
+              <li class="p-0">{% include "ui/empty.html" with title="Nobody owes anything" description="Every invoice raised has been settled." %}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="min-w-0">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 class="text-sm font-semibold text-ink">In grace — cut soonest</h2>
+        <a href="{% url 'subscribers:list' %}?state=grace"
+           class="text-xs text-muted hover:text-ink hover:underline">All in grace</a>
+      </div>
+      <div class="mt-3 overflow-hidden rounded-card border border-line bg-surface">
+        <ul class="divide-y divide-line text-sm">
+          {% for subscriber in due_soon %}
+            <li class="flex items-center justify-between gap-3 px-4 py-3">
+              <div class="min-w-0">
+                <a href="{% url 'subscribers:detail' subscriber.pk %}"
+                   class="block truncate text-brass hover:underline">{{ subscriber.name }}</a>
+                <p class="val truncate text-xs text-muted">
+                  {{ subscriber.account_no }} · {{ subscriber.phone }}
+                </p>
+              </div>
+              <div class="shrink-0 text-right">
+                {% include "ui/pill.html" with state=subscriber.service_state %}
+                <p class="val mt-1 text-xs text-muted">
+                  {% if subscriber.suspend_at %}cut {{ subscriber.suspend_at|date:"j M" }}{% else %}no expiry{% endif %}
+                </p>
+              </div>
+            </li>
+          {% empty %}
+            <li class="p-0">{% include "ui/empty.html" with title="Nobody in grace" description="No subscriber has passed their expiry." %}</li>
+          {% endfor %}
+        </ul>
+      </div>
     </div>
   </section>
 
-  {# ---- money ---- #}
-  <section class="flex flex-col gap-2.5">
-    <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Accounts</h2>
+  {# ---- 5. the books, and field-work context --------------------- #}
+  {% if show_ledger %}
+    <section class="flex flex-col gap-3">
+      <h2 class="text-sm font-semibold text-ink">Ledger</h2>
+      <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line
+                  bg-line sm:grid-cols-4">
+        {% include "ui/kpi.html" with key="Earnings" value=earn_display %}
+        {% include "ui/kpi.html" with key="Investment" value=invest_display %}
+        {% include "ui/kpi.html" with key="Profit" value=profit_display %}
+        {% include "ui/kpi.html" with key="Loss" value=loss_display alert=loss %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="flex flex-col gap-3">
+    <h2 class="text-sm font-semibold text-ink">Field work</h2>
     <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line
                 bg-line sm:grid-cols-4">
-      {% include "ui/kpi.html" with key="Earnings" value=earn %}
-      {% include "ui/kpi.html" with key="Investment" value=invest %}
-      {% include "ui/kpi.html" with key="Profit" value=profit %}
-      {% include "ui/kpi.html" with key="Loss" value=loss alert=loss %}
-    </div>
-  </section>
-
-  {# ---- field work ---- #}
-  <section class="flex flex-col gap-2.5">
-    <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Tasks</h2>
-    <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line
-                bg-line sm:grid-cols-4">
-      {% include "ui/kpi.html" with key="Total" value=total_basket %}
-      {% include "ui/kpi.html" with key="Pending" value=pending_basket warn=pending_basket %}
-      {% include "ui/kpi.html" with key="In progress" value=in_progress_basket %}
-      {% include "ui/kpi.html" with key="Complete" value=completed_basket %}
-    </div>
-  </section>
-
-  {# ---- equipment ---- #}
-  <section class="flex flex-col gap-2.5">
-    <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">ONU devices</h2>
-    <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line
-                bg-line sm:grid-cols-4">
-      {% include "ui/kpi.html" with key="Total" value=total_onu %}
-      {% include "ui/kpi.html" with key="Active" value=active_onu %}
-      {% include "ui/kpi.html" with key="Stored" value=stored_onu %}
-      {% include "ui/kpi.html" with key="Damaged" value=damaged_onu alert=damaged_onu %}
-    </div>
-  </section>
-
-  {# ---- staff ---- #}
-  <section class="flex flex-col gap-2.5">
-    <h2 class="font-mono text-[10px] uppercase tracking-wider text-muted">Staff</h2>
-    <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line
-                bg-line sm:grid-cols-3">
-      {% include "ui/kpi.html" with key="Total" value=total_employ %}
-      {% include "ui/kpi.html" with key="Active" value=active_employ %}
-      {% include "ui/kpi.html" with key="Inactive" value=inactive_employ %}
+      {% include "ui/kpi.html" with key="Open tasks" value=open_tasks %}
+      {% include "ui/kpi.html" with key="Spare ONU" value=onu_spare %}
+      {% include "ui/kpi.html" with key="Damaged ONU" value=onu_damaged warn=onu_damaged %}
+      {% include "ui/kpi.html" with key="Staff active" value=active_employ %}
     </div>
   </section>
 </div>

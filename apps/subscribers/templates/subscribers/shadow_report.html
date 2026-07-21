@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Shadow report{% endblock %}
+{% block header %}Shadow report{% endblock %}
+{% block content %}
+<div class="flex flex-col gap-5">
+
+  <div>
+    <a href="{% url 'subscribers:enforcement' %}" class="inline-flex min-h-11 items-center text-sm text-muted hover:underline">&larr; Enforcement</a>
+    <h1 class="mt-1 text-lg font-semibold">What the sweep would have done</h1>
+    <p class="mt-0.5 text-sm text-muted">
+      Read this daily for a full week before enabling enforcement. The bar is not "roughly right" —
+      every difference between a prediction here and what staff actually did by hand needs an
+      explanation before anyone is disconnected automatically.
+    </p>
+  </div>
+
+  <div class="grid grid-cols-3 gap-px overflow-hidden rounded-card border border-line bg-line">
+    {% include "ui/kpi.html" with key="Sweeps this week" value=runs %}
+    {% include "ui/kpi.html" with key="Would move to grace" value=week.to_grace %}
+    {% include "ui/kpi.html" with key="Would suspend" value=week.to_suspended warn=week.to_suspended %}
+  </div>
+
+  <!-- the actual exit criterion: does prediction match what staff did? -->
+  <section class="rounded-card border {% if accuracy.clean %}border-state-active{% elif accuracy.differences %}border-state-suspended{% else %}border-line{% endif %} bg-surface p-5">
+    <h2 class="text-sm font-semibold {% if accuracy.clean %}text-state-active{% elif accuracy.differences %}text-state-suspended{% else %}text-ink{% endif %}">
+      {% if accuracy.total == 0 %}
+        Nothing to compare yet
+      {% elif accuracy.clean %}
+        Predictions match what staff did — {{ accuracy.agreed|length }} agreed, no differences
+      {% else %}
+        {{ accuracy.differences }} difference{{ accuracy.differences|pluralize }} to explain
+      {% endif %}
+    </h2>
+    <p class="mt-1.5 text-sm text-muted">
+      {% if accuracy.total == 0 %}
+        No suspensions were predicted or made in the last {{ accuracy.days }} days. The comparison
+        needs real activity before it means anything.
+      {% else %}
+        Last {{ accuracy.days }} days. The bar for going live is <em>exactly</em> matching — every
+        difference explained, not explained away.
+      {% endif %}
+    </p>
+
+    {% if accuracy.would_have_cut %}
+      <div class="mt-4">
+        <h3 class="text-sm font-medium text-state-suspended">
+          {{ accuracy.would_have_cut|length }} would have been disconnected that staff left alone
+        </h3>
+        <p class="mt-1 text-xs text-muted">
+          The dangerous direction. Going live as-is would have cut these customers off.
+        </p>
+        <ul class="mt-2 flex flex-col gap-1 text-sm">
+          {% for decision in accuracy.would_have_cut %}
+            <li>
+              <a href="{% url 'subscribers:detail' decision.subscriber.pk %}" class="text-brass hover:underline">
+                {{ decision.subscriber.name }}
+              </a>
+              <span class="val text-muted">
+                ({{ decision.subscriber.account_no }}) — predicted {{ decision.created_at|date:"j M H:i" }},
+                expiry {{ decision.expires_at_snapshot|date:"j M H:i"|default:"none" }}
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if accuracy.staff_only %}
+      <div class="mt-4">
+        <h3 class="text-sm font-medium text-state-grace">
+          {{ accuracy.staff_only|length }} suspended by staff that the sweep never flagged
+        </h3>
+        <p class="mt-1 text-xs text-muted">
+          The sweep would have left these non-payers online. Usually a missing expiry.
+        </p>
+        <ul class="mt-2 flex flex-col gap-1 text-sm">
+          {% for subscriber in accuracy.staff_only %}
+            <li>
+              <a href="{% url 'subscribers:detail' subscriber.pk %}" class="text-brass hover:underline">
+                {{ subscriber.name }}
+              </a>
+              <span class="val text-muted">
+                ({{ subscriber.account_no }}) — expiry {{ subscriber.expires_at|date:"j M H:i"|default:"none" }}
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+  </section>
+
+  <form method="get" class="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-4">
+    <label class="flex flex-col gap-1.5">
+      <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Decision</span>
+      <select name="to_state" class="rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink">
+        <option value="">All</option>
+        <option value="grace" {% if to_state == 'grace' %}selected{% endif %}>Would move to grace</option>
+        <option value="suspended" {% if to_state == 'suspended' %}selected{% endif %}>Would suspend</option>
+      </select>
+    </label>
+    <button type="submit" class="rounded-card border border-line-2 px-3.5 py-2 text-sm text-ink">Filter</button>
+  </form>
+
+  <div class="overflow-hidden rounded-card border border-line bg-surface">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[820px] text-sm">
+        <thead>
+          <tr class="border-b border-line-2 bg-surface-2 [&>th]:px-4 [&>th]:py-2.5 [&>th]:font-mono [&>th]:text-[10px] [&>th]:font-medium [&>th]:uppercase [&>th]:tracking-wider [&>th]:text-muted">
+            <th>When</th><th>Subscriber</th><th>Router</th><th>Would move</th><th>Reason</th><th>Expiry</th><th>State now</th>
+          </tr>
+        </thead>
+        <tbody class="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0 [&_td]:px-4 [&_td]:py-2.5">
+          {% for decision in decisions %}
+            <tr class="hover:bg-surface-2">
+              <td class="val text-muted">{{ decision.created_at|date:"j M H:i" }}</td>
+              <td><a href="{% url 'subscribers:detail' decision.subscriber.pk %}" class="text-brass hover:underline">{{ decision.subscriber.name }}</a></td>
+              <td class="text-ink-2">{{ decision.subscriber.router.name }}</td>
+              <td class="text-ink-2">{{ decision.from_state }} &rarr; {{ decision.to_state }}</td>
+              <td class="text-muted">{{ decision.reason }}</td>
+              <td class="val text-muted">{{ decision.expires_at_snapshot|date:"j M H:i"|default:"—" }}</td>
+              <td>{% include "ui/pill.html" with state=decision.subscriber.service_state %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="p-0">{% include "ui/empty.html" with title="No shadow decisions yet" description="The sweep has not found anything to act on, or enforcement is not in shadow mode." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if is_paginated %}{% include "ui/pagination.html" %}{% endif %}
+</div>
+{% endblock %}

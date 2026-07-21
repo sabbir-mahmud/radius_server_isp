@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Arrears{% endblock %}
+{% block header %}Arrears{% endblock %}
+{% block content %}
+<div class="flex flex-col gap-5">
+
+  <div>
+    <h1 class="text-lg font-semibold">Who owes money</h1>
+    <p class="mt-0.5 text-sm text-muted">
+      Largest debts first — one big collection is worth more of a round than five small ones.
+    </p>
+  </div>
+
+  <div class="grid grid-cols-1 gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-3">
+    {% include "ui/kpi.html" with key="Outstanding" value=summary.outstanding|floatformat:0 detail="across all unpaid invoices" %}
+    {% include "ui/kpi.html" with key="Past due" value=summary.overdue|floatformat:0 alert=summary.overdue detail="due date already passed" %}
+    {% include "ui/kpi.html" with key="Open invoices" value=summary.invoices %}
+  </div>
+
+  <div class="flex gap-2">
+    <a href="{% url 'billing:collection-sheet' %}"
+       class="rounded-card border border-line-2 px-3.5 py-2 text-sm text-ink-2">Collection sheet</a>
+    <a href="{% url 'billing:revenue' %}"
+       class="rounded-card border border-line-2 px-3.5 py-2 text-sm text-ink-2">Revenue</a>
+  </div>
+
+  <div class="overflow-hidden rounded-card border border-line bg-surface">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[820px] text-sm">
+        <thead>
+          <tr class="border-b border-line-2 bg-surface-2 [&>th]:px-4 [&>th]:py-2.5 [&>th]:font-mono [&>th]:text-[10px] [&>th]:font-medium [&>th]:uppercase [&>th]:tracking-wider [&>th]:text-muted">
+            <th>Owed</th><th>Subscriber</th><th>Phone</th><th>POP</th><th>Invoice</th><th>Due</th><th>Service</th><th></th>
+          </tr>
+        </thead>
+        <tbody class="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0 [&_td]:px-4 [&_td]:py-2.5">
+          {% for invoice in rows %}
+            <tr class="hover:bg-surface-2">
+              <td class="val font-semibold text-ink tnum">৳{{ invoice.owed|floatformat:0 }}</td>
+              <td>
+                <a href="{% url 'subscribers:detail' invoice.subscriber.pk %}" class="text-brass hover:underline">
+                  {{ invoice.subscriber.name }}
+                </a>
+                <span class="val text-muted">({{ invoice.subscriber.account_no }})</span>
+              </td>
+              <td class="val text-ink-2">{{ invoice.subscriber.phone }}</td>
+              <td class="text-ink-2">{{ invoice.subscriber.pop.name|default:"—" }}</td>
+              <td class="val text-muted">{{ invoice.number }}</td>
+              <td class="val {% if invoice.due_date < today %}text-state-suspended{% else %}text-muted{% endif %}">
+                {{ invoice.due_date|date:"j M" }}
+                {% if invoice.due_date < today %}<span class="text-xs">({{ invoice.due_date|timesince }} late)</span>{% endif %}
+              </td>
+              <td>{% include "ui/pill.html" with state=invoice.subscriber.service_state %}</td>
+              <td>
+                {% if perms.billing.add_payment %}
+                  <a href="{% url 'billing:collect-invoice' invoice.pk %}" class="text-brass hover:underline">Collect</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="p-0">{% include "ui/empty.html" with title="Nobody is in arrears" description="Every invoice raised has been settled." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if is_paginated %}{% include "ui/pagination.html" %}{% endif %}
+</div>
+{% endblock %}

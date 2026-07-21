@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Enforcement{% endblock %}
+{% block header %}Enforcement{% endblock %}
+{% block content %}
+<div class="flex flex-col gap-5">
+
+  <div>
+    <h1 class="text-lg font-semibold">Automatic enforcement</h1>
+    <p class="mt-0.5 text-sm text-muted">The loop that suspends lapsed subscribers and restores them on payment.</p>
+  </div>
+
+  {% for alert in alerts %}
+    <div class="rounded-card border {% if alert.level == 'critical' %}border-state-suspended{% else %}border-state-grace{% endif %} bg-surface p-4">
+      <h2 class="text-sm font-semibold {% if alert.level == 'critical' %}text-state-suspended{% else %}text-state-grace{% endif %}">
+        {{ alert.title }}
+      </h2>
+      <p class="mt-1 text-sm text-muted">{{ alert.detail }}</p>
+    </div>
+  {% endfor %}
+
+  <!-- current mode -->
+  <div class="rounded-card border {% if policy.is_live %}border-state-suspended{% else %}border-line{% endif %} bg-surface p-5">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h2 class="text-sm font-semibold text-ink">
+          {% if not policy.enabled %}
+            Kill switch engaged — enforcement is OFF
+          {% elif policy.shadow_mode %}
+            Shadow mode — recording decisions, disconnecting nobody
+          {% else %}
+            LIVE — the sweep is suspending subscribers
+          {% endif %}
+        </h2>
+        <p class="mt-1 text-sm text-muted">
+          {% if not policy.enabled %}
+            The sweep still runs and still records what it would do. No subscriber will be suspended.
+          {% elif policy.shadow_mode %}
+            Read the shadow report daily for a full week before going live. Every difference between
+            prediction and what staff did by hand needs an explanation, not a shrug.
+          {% else %}
+            Suspension happens only on routers with enforcement enabled. The circuit breaker holds any
+            sweep above {{ policy.breaker_absolute }} accounts or {{ policy.breaker_percent }}% of active.
+          {% endif %}
+        </p>
+        {% if policy.updated_by %}
+          <p class="mt-2 font-mono text-[10px] uppercase tracking-wider text-muted">
+            Last changed by {{ policy.updated_by }} {{ policy.updated_at|timesince }} ago
+          </p>
+        {% endif %}
+      </div>
+
+      {% if perms.subscribers.change_enforcementpolicy %}
+        <form method="post" action="{% url 'subscribers:enforcement-policy' %}"
+              class="flex flex-col gap-3 rounded-card border border-line-2 bg-surface-2 p-4">
+          {% csrf_token %}
+          <label class="flex items-center gap-2 text-sm text-ink">
+            <input type="checkbox" name="enabled" {% if policy.enabled %}checked{% endif %}>
+            Enforcement enabled
+          </label>
+          <label class="flex items-center gap-2 text-sm text-ink">
+            <input type="checkbox" name="shadow_mode" {% if policy.shadow_mode %}checked{% endif %}>
+            Shadow mode
+          </label>
+          <input type="text" name="reason" placeholder="Reason (recorded)"
+                 class="w-56 rounded-card border border-line bg-surface px-3 py-1.5 text-sm text-ink">
+          <button type="submit"
+                  class="rounded-card border border-line-2 px-3.5 py-2 text-sm font-medium text-ink">
+            Apply
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line
+              bg-line sm:grid-cols-4">
+    {% include "ui/kpi.html" with key="Active" value=counts.active %}
+    {% include "ui/kpi.html" with key="In grace" value=counts.grace warn=counts.grace %}
+    {% include "ui/kpi.html" with key="Suspended" value=counts.suspended %}
+    {% include "ui/kpi.html" with key="Due to cut now" value=due_now alert=due_now detail="grace already elapsed" %}
+  </div>
+
+  <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line
+              bg-line sm:grid-cols-4">
+    {% include "ui/kpi.html" with key="Suspended today" value=kpis.suspended_today detail="last 24 hours" %}
+    {% include "ui/kpi.html" with key="Restored today" value=kpis.restored_today detail="last 24 hours" %}
+    {% include "ui/kpi.html" with key="Cut within 24h" value=kpis.cut_within_24h warn=kpis.cut_within_24h detail="call them first" %}
+    {% if last_sweep %}
+      {% include "ui/kpi.html" with key="Sweep last ran" value=last_sweep.started_at|timesince detail="ago" %}
+    {% else %}
+      {% include "ui/kpi.html" with key="Sweep last ran" value="never" alert=1 detail="beat is not running" %}
+    {% endif %}
+  </div>
+
+  <div class="flex gap-2">
+    <a href="{% url 'subscribers:shadow-report' %}"
+       class="rounded-card border border-line-2 px-3.5 py-2 text-sm text-ink-2">Shadow report</a>
+  </div>
+
+  <!-- held batches -->
+  <div>
+    <h2 class="text-sm font-semibold text-ink">Circuit breaker</h2>
+    <p class="mt-0.5 text-sm text-muted">
+      Sweeps held back for approval. A sweep this large is far more often a bug — a clock skew, a bad
+      migration — than it is real mass non-payment.
+    </p>
+  </div>
+
+  <div class="overflow-hidden rounded-card border border-line bg-surface">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[720px] text-sm">
+        <thead>
+          <tr class="border-b border-line-2 bg-surface-2 [&>th]:px-4 [&>th]:py-2.5 [&>th]:font-mono [&>th]:text-[10px] [&>th]:font-medium [&>th]:uppercase [&>th]:tracking-wider [&>th]:text-muted">
+            <th>Raised</th><th>Accounts</th><th>Share</th><th>Limit</th><th>State</th><th>Reviewed by</th><th></th>
+          </tr>
+        </thead>
+        <tbody class="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0 [&_td]:px-4 [&_td]:py-2.5">
+          {% for batch in batches %}
+            <tr class="hover:bg-surface-2">
+              <td class="val text-muted">{{ batch.created_at|date:"j M H:i" }}</td>
+              <td class="val text-ink">{{ batch.candidate_count }}</td>
+              <td class="val text-muted">{{ batch.share_of_active }}%</td>
+              <td class="val text-muted">{{ batch.threshold }}</td>
+              <td>
+                {% if batch.is_actionable %}
+                  {% include "ui/pill.html" with state="suspended" label="Awaiting approval" %}
+                {% else %}
+                  {% include "ui/pill.html" with state="inactive" label=batch.get_state_display %}
+                {% endif %}
+              </td>
+              <td class="text-ink-2">{{ batch.reviewed_by|default:"—" }}</td>
+              <td><a href="{% url 'subscribers:batch-detail' batch.pk %}" class="text-brass hover:underline">Review</a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="p-0">{% include "ui/empty.html" with title="The breaker has never tripped" description="No sweep has exceeded the threshold." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if is_paginated %}{% include "ui/pagination.html" %}{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,83 @@
+name: CI
+
+# Runs the suite against PostgreSQL, not SQLite. That difference matters
+# here: the expiry sweep's row locking is a no-op on SQLite, and a green
+# suite on the wrong backend would be reassuring about the one thing it
+# cannot actually check.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: isp
+          POSTGRES_PASSWORD: isp
+          POSTGRES_DB: isp
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://isp:isp@localhost:5432/isp
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_EAGER: "True"
+      # 50+ chars with enough entropy to satisfy security.W009, since the
+      # deploy check runs at --fail-level WARNING. Not a real secret and
+      # never used outside CI.
+      SECRET_KEY: ci-only-Xq7mZv2Kp9Lw4Nt8Rj3Hb6Yd1Fs5Gc0Ae7Uo2Iy9Pn4Mk8Vz3Qw
+      ROUTER_CRED_KEY: Xzvm28uurts1tnEdyEt3hqZjDrUZK8st2st0DuevKJc=
+      DEBUG: "False"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build the stylesheet
+        run: |
+          curl -sSLo tailwindcss \
+            https://github.com/tailwindlabs/tailwindcss/releases/download/v4.1.14/tailwindcss-linux-x64
+          chmod +x tailwindcss
+          ./tailwindcss -i static/src/input.css -o static/dist/app.css --minify
+
+      - name: Check for missing migrations
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        # -W error::UserWarning turns UnorderedObjectListWarning into a
+        # failure. Paginating an unordered queryset silently duplicates and
+        # drops rows, which is invisible until a customer is missing from a
+        # list — P0 fixed it, and this is what stops it coming back.
+        run: python -W error::UserWarning manage.py test
+
+      - name: Deployment checks
+        env:
+          DJANGO_SETTINGS_MODULE: isp_management.settings.prod
+          ALLOWED_HOSTS: example.com
+        run: python manage.py check --deploy --fail-level WARNING

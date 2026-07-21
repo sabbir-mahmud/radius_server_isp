@@ -1,0 +1,103 @@
+{% comment %}
+Live operations panel (P3.2). Self-replacing HTMX fragment, ~15s.
+
+Only the fragment polls, not the page — the dashboard also carries daily
+accounting figures, and refreshing those every fifteen seconds would fight
+whoever is reading them.
+{% endcomment %}
+<div id="operations-panel"
+     hx-get="{% url 'network:operations-panel' %}"
+     hx-trigger="every 15s"
+     hx-swap="outerHTML"
+     class="flex flex-col gap-5">
+
+  <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line
+              bg-line sm:grid-cols-5">
+    {% include "ui/kpi.html" with key="Online now" value=online_now detail=online_detail %}
+    {% include "ui/kpi.html" with key="Active" value=states.active %}
+    {% include "ui/kpi.html" with key="In grace" value=states.grace warn=states.grace detail="cut when grace ends" %}
+    {% include "ui/kpi.html" with key="Suspended" value=states.suspended %}
+    {% include "ui/kpi.html" with key="Routers down" value=down|length alert=down|length detail=down_names %}
+  </div>
+
+  {% if states.drifted or dry_run_count %}
+    <div class="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line">
+      {% include "ui/kpi.html" with key="Sync drift" value=states.drifted alert=states.drifted detail="router disagrees with the database" %}
+      {% include "ui/kpi.html" with key="Routers in dry-run" value=dry_run_count warn=dry_run_count detail="writes disabled" %}
+    </div>
+  {% endif %}
+
+  {# items-start so a long activity feed does not stretch the router card #}
+  <div class="grid items-start gap-5 lg:grid-cols-2">
+    <!-- router health.
+         min-w-0 is load-bearing: a grid item defaults to min-width:auto, so
+         without it the table's min-w-[420px] widens the whole column past
+         the viewport instead of scrolling inside its own container, and the
+         page body scrolls sideways on a phone. -->
+    <section class="min-w-0">
+      <div class="flex items-baseline justify-between">
+        <h2 class="text-sm font-semibold text-ink">Router health</h2>
+        <span class="font-mono text-[10px] uppercase tracking-wider text-muted">
+          {{ refreshed_at|date:"H:i:s" }}
+        </span>
+      </div>
+      <div class="mt-3 overflow-hidden rounded-card border border-line bg-surface">
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[420px] text-sm">
+            <thead>
+              <tr class="border-b border-line-2 bg-surface-2 [&>th]:px-4 [&>th]:py-2 [&>th]:font-mono [&>th]:text-[10px] [&>th]:font-medium [&>th]:uppercase [&>th]:tracking-wider [&>th]:text-muted">
+                <th>Router</th><th>State</th><th>Sessions</th><th>CPU</th><th>Last seen</th>
+              </tr>
+            </thead>
+            <tbody class="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0 [&_td]:px-4 [&_td]:py-2.5">
+              {% for router in routers %}
+                <tr class="hover:bg-surface-2">
+                  <td class="whitespace-nowrap">
+                    <a href="{% url 'network:router-detail' router.pk %}" class="text-brass hover:underline">{{ router.name }}</a>
+                    {% if router.dry_run %}<span class="ml-1 font-mono text-[10px] uppercase text-state-grace">dry-run</span>{% endif %}
+                  </td>
+                  <td>{% include "ui/pill.html" with state=router.status %}</td>
+                  <td class="val tnum text-ink-2">{{ router.latest_sessions|default_if_none:"—" }}</td>
+                  <td class="val tnum text-muted">{{ router.latest_cpu|default_if_none:"—" }}</td>
+                  <td class="val whitespace-nowrap text-muted">{% if router.last_seen %}{{ router.last_seen|timesince|truncatewords:2 }} ago{% else %}never{% endif %}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="5" class="p-0">{% include "ui/empty.html" with title="No routers" description="Add a router to see its health here." %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- recent activity -->
+    <section class="min-w-0">
+      <h2 class="text-sm font-semibold text-ink">Recent activity</h2>
+      <div class="mt-3 overflow-hidden rounded-card border border-line bg-surface">
+        <ul class="divide-y divide-line text-sm">
+          {% for event in events %}
+            <li class="flex items-start justify-between gap-3 px-4 py-2.5">
+              <div class="min-w-0">
+                <p class="truncate text-ink-2">
+                  <span class="font-medium text-ink">{{ event.action }}</span>
+                  {{ event.subject_label }}
+                </p>
+                {% if event.reason %}
+                  <p class="truncate text-xs text-muted">{{ event.reason }}</p>
+                {% endif %}
+              </div>
+              <div class="shrink-0 text-right">
+                <p class="val text-xs text-muted">{{ event.created_at|date:"H:i" }}</p>
+                <p class="text-xs {% if event.is_automatic %}text-muted{% else %}text-ink-2{% endif %}">
+                  {% if event.is_automatic %}system{% else %}{{ event.actor|default:"—" }}{% endif %}
+                </p>
+              </div>
+            </li>
+          {% empty %}
+            <li class="p-0">{% include "ui/empty.html" with title="Nothing yet" description="Service events appear here as they happen." %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>

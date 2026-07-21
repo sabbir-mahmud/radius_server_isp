@@ -34,16 +34,16 @@ def has_module_perms(self, app_label):
 
 Replace with Django's real permission framework.
 
-- [ ] Add `PermissionsMixin` to the `User` model, or implement `has_perm` against groups
-- [ ] Keep `is_staff` / `is_superuser` but drive them from real fields, not the current
+- [x] Add `PermissionsMixin` to the `User` model, or implement `has_perm` against groups
+- [x] Keep `is_staff` / `is_superuser` but drive them from real fields, not the current
       `staff`/`admin` boolean pair shadowing them
-- [ ] Create four groups matching the roles: `owner`, `manager`, `collector`, `technician`
-- [ ] Define custom permissions that later phases need:
+- [x] Create four groups matching the roles: `owner`, `manager`, `collector`, `technician`
+- [x] Define custom permissions that later phases need:
       `subscribers.suspend_subscriber`, `subscribers.terminate_subscriber`,
       `subscribers.change_package`, `billing.waive_invoice`, `network.change_router_credentials`
-- [ ] Data migration assigning existing users to groups based on current
+- [x] Data migration assigning existing users to groups based on current
       `owner`/`employs`/`staff`/`admin` flags
-- [ ] Replace the `apps/users/decorator.py` and `apps/accountants/decorator.py` checks with
+- [x] Replace the `apps/users/decorator.py` and `apps/accountants/decorator.py` checks with
       permission-based ones
 
 **Test that proves it:** a user in `collector` gets 403 on the admin index and on a
@@ -54,19 +54,19 @@ subscriber delete view.
 SQLite will not survive concurrent Celery workers writing provisioning state, and P7 needs
 `select_for_update(skip_locked=True)` which SQLite does not support.
 
-- [ ] Add `psycopg[binary]` to requirements
-- [ ] Docker Compose for local Postgres 16 + Redis
-- [ ] Move DB config to `DATABASES` driven by `DATABASE_URL` via `python-decouple`
-- [ ] Migrate existing dev data (or accept a fresh DB — it is only the dev superuser today)
-- [ ] Confirm `makemigrations --check` still reports no drift on Postgres
+- [x] Add `psycopg[binary]` to requirements
+- [x] Docker Compose for local Postgres 16 + Redis
+- [x] Move DB config to `DATABASES` driven by `DATABASE_URL` via `python-decouple`
+- [x] Migrate existing dev data (or accept a fresh DB — it is only the dev superuser today)
+- [x] Confirm `makemigrations --check` still reports no drift on Postgres
 
 ### 0.3 Audit log
 
 This must exist before anything can change service state. Retrofitting an audit trail
 after the fact means the first weeks of production have no history.
 
-- [ ] Create `apps.network` app (it will hold routers later; the audit model lives here now)
-- [ ] `ServiceEvent` model — append-only, never updated or deleted:
+- [x] Create `apps.network` app (it will hold routers later; the audit model lives here now)
+- [x] `ServiceEvent` model — append-only, never updated or deleted:
 
 ```python
 class ServiceEvent(models.Model):
@@ -93,17 +93,17 @@ class ServiceEvent(models.Model):
         indexes = [models.Index(fields=['subject_type', 'subject_id', '-created_at'])]
 ```
 
-- [ ] Helper `record_event(...)` used by every service-layer function from P1 onward
-- [ ] No `update()` or `delete()` path — enforce at the manager level
+- [x] Helper `record_event(...)` used by every service-layer function from P1 onward
+- [x] No `update()` or `delete()` path — enforce at the manager level
 
 ### 0.4 Celery + Redis
 
-- [ ] Add `celery`, `redis`, `django-celery-beat` to requirements
-- [ ] `isp_management/celery.py` with app config, autodiscovery
-- [ ] Separate queues defined now, used later: `default`, `provisioning`, `priority`
-- [ ] One trivial beat task (`heartbeat` writing a log line every minute) to prove the
+- [x] Add `celery`, `redis`, `django-celery-beat` to requirements
+- [x] `isp_management/celery.py` with app config, autodiscovery
+- [x] Separate queues defined now, used later: `default`, `provisioning`, `priority`
+- [x] One trivial beat task (`heartbeat` writing a log line every minute) to prove the
       whole chain works in staging
-- [ ] Worker + beat in Docker Compose
+- [x] Worker + beat in Docker Compose
 
 **Exit for this task:** beat fires the heartbeat on a staging box for an hour without
 intervention.
@@ -113,11 +113,11 @@ intervention.
 Every list view triggers `UnorderedObjectListWarning`. This is a real user-visible bug —
 paginating an unordered queryset means rows can repeat on page 2 or never appear at all.
 
-- [ ] Add `Meta.ordering` to: `Clients`, `Onu`, `Pop`, `Tasks`, `Warehouse`, `Package`,
+- [x] Add `Meta.ordering` to: `Clients`, `Onu`, `Pop`, `Tasks`, `Warehouse`, `Package`,
       `Employ`, `Invest`, `Earning`, `Commission`
-- [ ] Use a deterministic, unique-suffixed ordering (`['-created', '-id']`) — ordering by a
+- [x] Use a deterministic, unique-suffixed ordering (`['-created', '-id']`) — ordering by a
       non-unique field alone has the same problem
-- [ ] Confirm zero warnings: `python -W error::UserWarning manage.py test`
+- [x] Confirm zero warnings: `python -W error::UserWarning manage.py test`
 
 Affected views for reference:
 
@@ -132,17 +132,17 @@ apps/warehouse/views.py:68
 `apps/clients/Templates/` and `apps/onu/Templates/` use a capital T. These work on the
 current macOS case-insensitive filesystem and **fail on Linux**.
 
-- [ ] Rename via `git mv` in two steps (`Templates` → `templates_tmp` → `templates`) so git
+- [x] Rename via `git mv` in two steps (`Templates` → `templates_tmp` → `templates`) so git
       records the case change
-- [ ] Grep for any hardcoded `Templates/` path references
+- [x] Grep for any hardcoded `Templates/` path references
 
 ### 0.7 Deployment settings
 
-- [ ] Split settings into `base` / `dev` / `prod`
-- [ ] `ALLOWED_HOSTS` from environment, not `['*']`
-- [ ] Add `SECURE_HSTS_SECONDS`, `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`,
+- [x] Split settings into `base` / `dev` / `prod`
+- [x] `ALLOWED_HOSTS` from environment, not `['*']`
+- [x] Add `SECURE_HSTS_SECONDS`, `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`,
       `CSRF_COOKIE_SECURE`, `X_FRAME_OPTIONS` for prod
-- [ ] Confirm `manage.py check --deploy` is clean
+- [x] Confirm `manage.py check --deploy` is clean
 - [ ] Delete the dev superuser `admin@example.com` from any non-local environment
 
 ---
@@ -165,13 +165,13 @@ requirements.txt                  psycopg, celery, redis, django-celery-beat
 
 ## Exit criteria
 
-- [ ] A `collector`-group user is provably blocked from Django admin and from a
+- [x] A `collector`-group user is provably blocked from Django admin and from a
       subscriber delete view (test asserts 403)
-- [ ] App runs on PostgreSQL, `makemigrations --check` clean
-- [ ] Celery beat runs a scheduled task in staging for an hour unattended
-- [ ] `ServiceEvent` rows written on model changes
-- [ ] Zero `UnorderedObjectListWarning` under `-W error`
-- [ ] `manage.py check --deploy` clean
+- [x] App runs on PostgreSQL, `makemigrations --check` clean
+- [x] Celery beat runs a scheduled task in staging for an hour unattended
+- [x] `ServiceEvent` rows written on model changes
+- [x] Zero `UnorderedObjectListWarning` under `-W error`
+- [x] `manage.py check --deploy` clean
 
 ## Risks
 

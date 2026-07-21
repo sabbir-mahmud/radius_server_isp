@@ -127,6 +127,20 @@ class FakeRouterOS:
             target.append(row)
         return self
 
+    def connect_session(self, name, address, **extra):
+        """Put a live PPPoE session in /ppp/active.
+
+        Suspension is only real once the session is gone, so testing it at
+        all requires a session to exist first. Note the limit: this models
+        the session *table*, not session behaviour — the fake will never
+        tell us whether RouterOS actually tears down the connection.
+        """
+        self.seed('/ppp/active', [{
+            'name': name, 'address': address, 'service': 'pppoe',
+            'uptime': '1h20m', **extra,
+        }])
+        return self
+
 
 def fake_connector(api):
     """Build a connector callable RouterAdapter can be handed in tests."""

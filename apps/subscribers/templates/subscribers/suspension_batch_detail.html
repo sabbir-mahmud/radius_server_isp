@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Review suspensions{% endblock %}
+{% block header %}Review suspensions{% endblock %}
+{% block content %}
+<div class="flex flex-col gap-5">
+
+  <div>
+    <a href="{% url 'subscribers:enforcement' %}" class="inline-flex min-h-11 items-center text-sm text-muted hover:underline">&larr; Enforcement</a>
+    <h1 class="mt-1 text-lg font-semibold">{{ batch.candidate_count }} subscribers would be suspended</h1>
+    <p class="mt-0.5 text-sm text-muted">
+      Raised {{ batch.created_at|date:"j M Y, H:i" }} — {{ batch.share_of_active }}% of
+      {{ batch.active_count }} active accounts, against a limit of {{ batch.threshold }}.
+    </p>
+  </div>
+
+  {% if batch.is_actionable %}
+    <div class="rounded-card border border-state-suspended bg-surface p-5">
+      <h2 class="text-sm font-semibold text-state-suspended">Read the dates below before approving</h2>
+      <p class="mt-1.5 text-sm text-muted">
+        A sweep this size is more often a bug than real mass non-payment. If the snapshotted expiry
+        column looks wrong — everyone expiring on the same instant, dates in the past that should not
+        be, a whole POP at once — that is a billing or clock problem, not a collection problem. Reject
+        it and fix the cause; approving suspends {{ batch.candidate_count }} paying-or-not customers.
+      </p>
+      <p class="mt-2 font-mono text-[10px] uppercase tracking-wider text-muted">
+        Approvable until {{ batch.expires_at|date:"j M H:i" }} — after that the sweep re-derives it from fresh data
+      </p>
+    </div>
+  {% else %}
+    <div class="rounded-card border border-line bg-surface p-5">
+      <h2 class="text-sm font-semibold text-ink">{{ batch.get_state_display }}</h2>
+      <p class="mt-1.5 text-sm text-muted">
+        {% if batch.reviewed_by %}
+          Reviewed by {{ batch.reviewed_by }} on {{ batch.reviewed_at|date:"j M Y, H:i" }}.
+          {% if batch.review_note %}“{{ batch.review_note }}”{% endif %}
+        {% else %}
+          Nobody acted on this batch before it expired. Nothing was suspended.
+        {% endif %}
+      </p>
+    </div>
+  {% endif %}
+
+  <div class="overflow-hidden rounded-card border border-line bg-surface">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[860px] text-sm">
+        <thead>
+          <tr class="border-b border-line-2 bg-surface-2 [&>th]:px-4 [&>th]:py-2.5 [&>th]:font-mono [&>th]:text-[10px] [&>th]:font-medium [&>th]:uppercase [&>th]:tracking-wider [&>th]:text-muted">
+            <th>Account</th><th>Name</th><th>Router</th><th>Expiry when raised</th><th>Expiry now</th><th>State now</th><th>Outcome</th>
+          </tr>
+        </thead>
+        <tbody class="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0 [&_td]:px-4 [&_td]:py-2.5">
+          {% for item in items %}
+            <tr class="hover:bg-surface-2">
+              <td class="val text-muted">{{ item.subscriber.account_no }}</td>
+              <td><a href="{% url 'subscribers:detail' item.subscriber.pk %}" class="text-brass hover:underline">{{ item.subscriber.name }}</a></td>
+              <td class="text-ink-2">{{ item.subscriber.router.name }}</td>
+              <td class="val text-muted">{{ item.expires_at_snapshot|date:"j M H:i"|default:"—" }}</td>
+              <td class="val {% if item.expires_at_snapshot != item.subscriber.expires_at %}text-state-grace{% else %}text-muted{% endif %}">
+                {{ item.subscriber.expires_at|date:"j M H:i"|default:"—" }}
+              </td>
+              <td>{% include "ui/pill.html" with state=item.subscriber.service_state %}</td>
+              <td class="text-ink-2">
+                {% if item.executed %}Suspended
+                {% elif item.skipped_reason %}<span class="text-state-grace">Skipped — {{ item.skipped_reason }}</span>
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if batch.is_actionable and can_approve %}
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include "ui/confirm.html" with
+          action_url=batch_approve_url verb="Suspend all"
+          phrase=batch.candidate_count
+          title="Approve and suspend"
+          description="Anyone who paid since this batch was raised is skipped automatically. Everyone else loses service now." %}
+
+      <form method="post" action="{% url 'subscribers:batch-reject' batch.pk %}"
+            class="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">
+        {% csrf_token %}
+        <h3 class="text-sm font-semibold text-ink">Reject this batch</h3>
+        <p class="text-sm text-muted">Nothing is suspended. Say why, so the next person knows whether the cause was fixed.</p>
+        <input type="text" name="note" required placeholder="e.g. clock skew on the billing host"
+               class="w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink">
+        <button type="submit" class="self-start rounded-card border border-line-2 px-3.5 py-2 text-sm font-medium text-ink">
+          Reject
+        </button>
+      </form>
+    </div>
+  {% elif batch.is_actionable %}
+    <p class="text-sm text-muted">Approving a batch of suspensions is restricted to owners.</p>
+  {% endif %}
+</div>
+{% endblock %}

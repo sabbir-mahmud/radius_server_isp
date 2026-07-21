@@ -53,6 +53,19 @@
     </dl>
   </div>
 
+  {% if restored %}
+    {# the router, not the database, decides whether they are actually back #}
+    <div id="reconnect-status"
+         hx-get="{% url 'network:reconnect-status' payment.invoice.subscriber.pk %}"
+         hx-trigger="load"
+         hx-swap="outerHTML">
+      <div class="flex items-center gap-2.5 rounded-card border border-line bg-surface-2 px-4 py-3">
+        <span class="size-2 animate-pulse rounded-full bg-state-grace"></span>
+        <p class="text-sm text-ink-2">Checking the router…</p>
+      </div>
+    </div>
+  {% endif %}
+
   <div class="flex gap-2">
     <a href="{% url 'billing:collect' %}"
        class="flex-1 rounded-card bg-brass px-4 py-3 text-center text-sm font-medium text-brass-ink">

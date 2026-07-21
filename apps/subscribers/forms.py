@@ -45,12 +45,24 @@ class SubscriberForm(TailwindModelForm):
             'grace_days': 'Days online after expiry before suspension.',
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.user = user
 
         # only offer routers and packages that can actually be used
         self.fields['router'].queryset = Router.objects.filter(enabled=True)
         self.fields['package'].queryset = Package.objects.filter(is_active=True)
+
+        # Moving someone between packages changes what they are billed and
+        # what speed they get, so it is its own permission. Disabling the
+        # field is not enough on its own — clean_package re-checks, because
+        # a disabled input is only a suggestion to the browser.
+        self._may_change_package = (
+            user is None or user.has_perm('subscribers.change_package'))
+        if not self._may_change_package:
+            self.fields['package'].disabled = True
+            self.fields['package'].help_text = (
+                'You do not have permission to change a subscriber\'s package.')
 
         if self.instance.pk:
             # keep a retired package selectable on an existing subscriber,
@@ -62,6 +74,20 @@ class SubscriberForm(TailwindModelForm):
             self.fields['pppoe_password'].initial = self.instance.get_pppoe_password()
         else:
             self.fields['account_no'].initial = generate_account_no()
+
+    def clean_package(self):
+        package = self.cleaned_data.get('package')
+
+        if self._may_change_package or not self.instance.pk:
+            return package
+
+        # `disabled=True` already makes Django fall back to the initial
+        # value, so this is belt and braces against the field being
+        # re-enabled or the form being reused without a user.
+        if package != self.instance.package:
+            raise forms.ValidationError(
+                'You do not have permission to change a subscriber\'s package.')
+        return package
 
     def clean(self):
         cleaned = super().clean()

@@ -34,6 +34,34 @@
     <div class="rounded-card border border-state-grace bg-state-grace-bg px-4 py-3 text-sm text-state-grace">
       <strong>Dry run is on.</strong> Provisioning reads this router and records what it
       would write, but changes nothing. Read the diff before turning it off.
+      {% if perms.network.change_router_credentials %}
+        <form method="post" action="{% url 'network:router-dry-run' router.pk %}"
+              class="mt-3 flex flex-wrap items-center gap-2">
+          {% csrf_token %}
+          <input type="text" name="reason" required
+                 placeholder="Reason — e.g. diff reviewed for one week, going live"
+                 class="min-w-64 flex-1 rounded-card border border-line bg-surface px-3 py-1.5 text-sm text-ink">
+          <button type="submit"
+                  class="rounded-card border border-state-suspended px-3 py-1.5 text-sm font-medium text-state-suspended">
+            Enable writes
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="rounded-card border border-line bg-surface px-4 py-3 text-sm">
+      <strong class="text-ink">Writes are enabled.</strong>
+      <span class="text-muted">Provisioning changes real configuration on this router.</span>
+      {% if perms.network.change_router_credentials %}
+        <form method="post" action="{% url 'network:router-dry-run' router.pk %}" class="mt-3">
+          {% csrf_token %}
+          <input type="hidden" name="dry_run" value="on">
+          <button type="submit"
+                  class="rounded-card border border-line-2 px-3 py-1.5 text-sm text-ink-2">
+            Return to dry run
+          </button>
+        </form>
+      {% endif %}
     </div>
   {% endif %}
   {% if router.uses_plaintext_api %}

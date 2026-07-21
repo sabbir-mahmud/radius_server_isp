@@ -170,13 +170,18 @@ CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
 
-# Queues are declared now and used later:
+# Queues:
 #   provisioning — bulk router writes (P5)
-#   priority     — doorstep reconnections that a person is waiting on (P7)
+#   priority     — doorstep reconnections that a person is waiting on (P7).
+#                  Kept separate so a backlog of bulk reconciliation cannot
+#                  put a collector standing at a customer's door behind an
+#                  hour of queued work.
 CELERY_TASK_ROUTES = {
+    'apps.network.tasks.reconnect_subscriber': {'queue': 'priority'},
     'apps.network.tasks.provision_*': {'queue': 'provisioning'},
     'apps.network.tasks.reconcile_*': {'queue': 'provisioning'},
     'apps.network.tasks.poll_*': {'queue': 'default'},
+    'apps.subscribers.tasks.*': {'queue': 'default'},
 }
 
 # Scheduled work. Beat drives these; nothing here touches a router inline.
@@ -197,7 +202,30 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.billing.tasks.generate_invoices_task',
         'schedule': 24 * 60 * 60.0,
     },
+    # P7. Fifteen minutes is a compromise: often enough that a reconnection
+    # is not held up by the schedule, rare enough that a bug has a window to
+    # be noticed between runs.
+    'sweep-expiries': {
+        'task': 'apps.subscribers.tasks.sweep_expiries',
+        'schedule': 15 * 60.0,
+    },
+    'expire-suspension-batches': {
+        'task': 'apps.subscribers.tasks.expire_suspension_batches',
+        'schedule': 60 * 60.0,
+    },
+    # Ten minutes, so the "sweep has not run in 30" alert can actually fire
+    # within its own window rather than being detected an hour late.
+    'check-enforcement-health': {
+        'task': 'apps.subscribers.tasks.check_enforcement_health',
+        'schedule': 10 * 60.0,
+    },
 }
+
+
+# P7. How many days a manual restore buys when there was no payment. Short
+# on purpose: it is a stopgap for a disputed disconnection or a promise to
+# pay tomorrow, not a way to give service away indefinitely.
+MANUAL_RESTORE_DAYS = config('MANUAL_RESTORE_DAYS', default=3, cast=int)
 
 
 # Router credential encryption (P1). Generate with:

@@ -24,12 +24,14 @@ a slightly different button. Pinning the vocabulary first means P3 is assembly, 
 Use the **standalone Tailwind CLI binary**, not the npm package — it avoids putting a Node
 toolchain in the Django image.
 
-- [ ] Download the standalone CLI, commit the version to the repo
-- [ ] `static/src/input.css` → `static/dist/app.css`
-- [ ] `tailwind.config.js` with `content` globs covering `templates/` and `apps/*/templates/`
-- [ ] `make css` / `make css-watch` targets
-- [ ] Production build minified, run in CI and in the Docker build
-- [ ] Confirm `collectstatic` picks up `dist/app.css`
+- [x] Download the standalone CLI, commit the version to the repo
+- [x] `static/src/input.css` → `static/dist/app.css`
+- [x] ~~`tailwind.config.js`~~ — Tailwind v4 moved configuration into CSS. The
+      equivalent lives in `static/src/input.css` as `@source "../../templates"`,
+      `@source "../../apps/**/templates"` and an `@theme` block.
+- [x] `make css` / `make css-watch` targets
+- [x] Production build minified, run in CI and in the Docker build
+- [x] Confirm `collectstatic` picks up `dist/app.css`
 
 Note: P0 leaves `STATIC_ROOT` at `staticfiles/` and `STATICFILES_DIRS` at `static/` —
 already fixed during the Django 6 upgrade, so the built CSS lands correctly.
@@ -72,12 +74,12 @@ Rules that keep this coherent:
 
 ### 2.3 Typography
 
-- [ ] System sans stack for interface text
-- [ ] Monospace for **all network data** — IPs, PPPoE usernames, MACs, rate limits, router
+- [x] System sans stack for interface text
+- [x] Monospace for **all network data** — IPs, PPPoE usernames, MACs, rate limits, router
       responses, account numbers. This is functional, not decorative: it signals "this is a
       value the router cares about, copy it exactly" and makes transposed digits visible.
-- [ ] `tabular-nums` on every numeric column
-- [ ] Type scale committed to the config; no arbitrary `text-[13px]` in templates
+- [x] `tabular-nums` on every numeric column
+- [x] Type scale committed to the config; no arbitrary `text-[13px]` in templates
 
 ### 2.4 Component vocabulary
 
@@ -115,9 +117,9 @@ Crispy-forms goes away in P3, but the replacement is designed here.
 </div>
 ```
 
-- [ ] Widget base classes applied via a form mixin, so templates stay clean
-- [ ] Error states styled at the field level, not just a summary block at the top
-- [ ] `{% include %}`-based, so a form is a loop over fields
+- [x] Widget base classes applied via a form mixin, so templates stay clean
+- [x] Error states styled at the field level, not just a summary block at the top
+- [x] `{% include %}`-based, so a form is a loop over fields
 
 ### 2.6 Interaction rules
 
@@ -140,11 +142,11 @@ Decided here, applied throughout P3.
 
 Convert **one** screen fully to validate the system before P3 scales it up.
 
-- [ ] Pick the packages list — small, has a table, a form, and a destructive action
-- [ ] Build it entirely from the partials above
-- [ ] Light and dark both correct
-- [ ] Works at 360px
-- [ ] If anything needed a component not in 2.4, add it to the vocabulary before P3 starts
+- [x] Pick the packages list — small, has a table, a form, and a destructive action
+- [x] Build it entirely from the partials above
+- [x] Light and dark both correct
+- [x] Works at 360px
+- [x] If anything needed a component not in 2.4, add it to the vocabulary before P3 starts
 
 ---
 
@@ -162,13 +164,13 @@ Makefile                      css targets
 
 ## Exit criteria
 
-- [ ] `make css` produces a minified bundle; CI builds it
-- [ ] Packages screen fully converted, using only vocabulary components
-- [ ] Light and dark themes both verified, including the theme toggle overriding OS
+- [x] `make css` produces a minified bundle; CI builds it
+- [x] Packages screen fully converted, using only vocabulary components
+- [x] Light and dark themes both verified, including the theme toggle overriding OS
       preference in both directions
-- [ ] 360px viewport has no horizontal body scroll
-- [ ] Keyboard navigation reaches every control with a visible focus ring
-- [ ] Zero Bootstrap classes on the converted screen
+- [x] 360px viewport has no horizontal body scroll
+- [x] Keyboard navigation reaches every control with a visible focus ring
+- [x] Zero Bootstrap classes on the converted screen
 
 ## Risks
 

@@ -27,7 +27,9 @@ from django.db.models import F, Max, Q
 from django.utils import timezone
 
 from apps.network.models import record_event
+from apps.subscribers import notifications
 from apps.subscribers.models import Subscriber
+from apps.subscribers.notifications import notify
 from apps.subscribers.services import transition
 
 from .models import Invoice, Payment, Subscription
@@ -181,8 +183,13 @@ def extend_service(subscriber, subscription=None, *, actor=None):
     if subscriber.service_state in (Subscriber.State.PENDING,
                                     Subscriber.State.GRACE,
                                     Subscriber.State.SUSPENDED):
+        # priority=True puts the router work on the priority queue. A
+        # collector is standing at the customer's door; this must not sit
+        # behind an hour of queued bulk reconciliation.
         transition(subscriber, Subscriber.State.ACTIVE,
-                   reason='payment received', actor=actor)
+                   reason='payment received', actor=actor, priority=True)
+        notify(subscriber, notifications.RESTORED,
+               expires_at=subscriber.expires_at)
         return True
     return False
 

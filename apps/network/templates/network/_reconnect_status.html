@@ -1,0 +1,50 @@
+{% comment %}
+Reconnection status, polled by HTMX until the router settles.
+
+Self-replacing: while the answer is still "pending" this fragment asks for
+itself again in a second. Every terminal state drops the hx- attributes, so
+polling stops on its own rather than hammering the server forever.
+{% endcomment %}
+<div id="reconnect-status"
+     {% if keep_polling %}
+       hx-get="{% url 'network:reconnect-status' subscriber.pk %}"
+       hx-trigger="load delay:1s"
+       hx-swap="outerHTML"
+     {% endif %}>
+
+  {% if status == 'pending' %}
+    <div class="flex items-center gap-2.5 rounded-card border border-line bg-surface-2 px-4 py-3">
+      <span class="size-2 animate-pulse rounded-full bg-state-grace"></span>
+      <p class="text-sm text-ink-2">Reconnecting on {{ subscriber.router.name }}…</p>
+    </div>
+
+  {% elif status == 'done' %}
+    <div class="flex items-center gap-2.5 rounded-card border border-state-active bg-state-active-bg px-4 py-3">
+      <span class="size-2 rounded-full bg-state-active"></span>
+      <p class="text-sm font-medium text-state-active">
+        Reconnected — the router confirmed it.
+      </p>
+    </div>
+
+  {% elif status == 'dry_run' %}
+    <div class="flex flex-col gap-1 rounded-card border border-state-grace bg-surface px-4 py-3">
+      <p class="text-sm font-medium text-state-grace">Payment recorded — service not actually restored</p>
+      <p class="text-xs text-muted">
+        {{ subscriber.router.name }} is in dry-run, so nothing was written to it. The customer is
+        still offline until someone turns writes on for this router.
+      </p>
+    </div>
+
+  {% else %}
+    <div class="flex flex-col gap-1 rounded-card border border-state-suspended bg-surface px-4 py-3">
+      <p class="text-sm font-medium text-state-suspended">Payment recorded — reconnection pending</p>
+      <p class="text-xs text-muted">
+        {% if job.error %}{{ job.error|truncatechars:160 }}{% else %}The router could not be reached.{% endif %}
+      </p>
+      <p class="text-xs text-muted">
+        The payment is safe and recorded. Service comes back automatically once
+        {{ subscriber.router.name }} is reachable — no need to take payment again.
+      </p>
+    </div>
+  {% endif %}
+</div>

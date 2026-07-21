@@ -50,6 +50,13 @@ class Router(models.Model):
         max_length=20, choices=Status, default=Status.UNKNOWN)
     last_seen = models.DateTimeField(null=True, blank=True)
     last_reconciled_at = models.DateTimeField(null=True, blank=True)
+    poll_started_at = models.DateTimeField(
+        null=True, blank=True, editable=False,
+        help_text='Set while a poll is in flight, so two workers never poll '
+                  'the same device at once. Cleared when the poll ends, and '
+                  'ignored once stale so a dead worker cannot block polling '
+                  'forever.',
+    )
 
     # safety
     dry_run = models.BooleanField(
@@ -62,6 +69,20 @@ class Router(models.Model):
         default=True,
         help_text='Disabled routers are skipped by polling and provisioning.',
     )
+    max_writes_per_minute = models.PositiveIntegerField(
+        default=60,
+        help_text='Provisioning jobs per minute before bulk work backs off. '
+                  'Protects a CPU-limited device from having its customer '
+                  'traffic degraded by our own bulk run. 0 disables the '
+                  'limit.',
+    )
+    enforcement_enabled = models.BooleanField(
+        default=False,
+        help_text='Whether the expiry sweep may automatically suspend '
+                  'subscribers on this router (P7). Off by default so the '
+                  'rollout is per-router — one POP at a time — rather than '
+                  'the whole fleet at once.',
+    )
 
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
@@ -71,6 +92,13 @@ class Router(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=['host', 'api_port'], name='unique_router_endpoint'),
+        ]
+        permissions = [
+            # Router credentials are the keys to every customer's connection.
+            # Being allowed to rename a router or toggle dry-run is not the
+            # same as being allowed to change who can log into it.
+            ('change_router_credentials',
+             'Can change router host, username or password'),
         ]
 
     def __str__(self):

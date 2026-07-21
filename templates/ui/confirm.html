@@ -18,6 +18,17 @@ customer losing internet, so the operator must type the identifier.
 
   <form method="post" action="{{ action_url }}" class="mt-4 flex flex-col gap-3">
     {% csrf_token %}
+    {% if reason_field %}
+      <label class="flex flex-col gap-1.5">
+        <span class="font-mono text-[10px] uppercase tracking-wider text-muted">
+          Reason <span class="text-ink">(recorded on the timeline)</span>
+        </span>
+        <input type="text" name="reason" required autocomplete="off"
+               placeholder="{{ reason_placeholder|default:'why this is happening' }}"
+               class="w-full rounded-card border border-line bg-surface px-3 py-2
+                      text-sm text-ink">
+      </label>
+    {% endif %}
     <label class="flex flex-col gap-1.5">
       <span class="font-mono text-[10px] uppercase tracking-wider text-muted">
         Type <span class="text-ink">{{ phrase }}</span> to confirm

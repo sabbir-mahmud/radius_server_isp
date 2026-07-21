@@ -23,9 +23,9 @@ in this phase — the point is to get the shape right while it is still cheap to
 
 ### 1.1 New apps
 
-- [ ] `apps.subscribers` — replaces `apps.clients`
-- [ ] `apps.billing` — packages move here from `apps.packages`
-- [ ] `apps.network` — already created in P0 for `ServiceEvent`; gains `Router` here
+- [x] `apps.subscribers` — replaces `apps.clients`
+- [x] `apps.billing` — packages move here from `apps.packages`
+- [x] `apps.network` — already created in P0 for `ServiceEvent`; gains `Router` here
 
 Keep `apps.packages` as a thin shim during migration, or move `Package` and update imports
 in one commit. Prefer the latter — the shim will outlive its usefulness.
@@ -64,9 +64,9 @@ class Router(models.Model):
         ordering = ['name']
 ```
 
-- [ ] Fernet helper for `password_enc` — key from `ROUTER_CRED_KEY` env var, never in DB
-- [ ] Password is write-only in forms and admin; never rendered back, never logged
-- [ ] `dry_run` defaults **True** so a newly added router cannot be written to by accident
+- [x] Fernet helper for `password_enc` — key from `ROUTER_CRED_KEY` env var, never in DB
+- [x] Password is write-only in forms and admin; never rendered back, never logged
+- [x] `dry_run` defaults **True** so a newly added router cannot be written to by accident
 
 ### 1.3 Package rework
 
@@ -95,10 +95,10 @@ class Package(models.Model):
         return f"ispms-{slugify(self.name)}"
 ```
 
-- [ ] Migration: `speed` → `download_kbps`; set `upload_kbps` to a sensible default and
+- [x] Migration: `speed` → `download_kbps`; set `upload_kbps` to a sensible default and
       **flag every row for review** — the old single value cannot tell us the upload rate
-- [ ] `price` becomes `Decimal`, not `Float`. Money is never a float.
-- [ ] Note: `Commission.profit` and the `Invest`/`Earning` amounts are also
+- [x] `price` becomes `Decimal`, not `Float`. Money is never a float.
+- [x] Note: `Commission.profit` and the `Invest`/`Earning` amounts are also
       `Float`/`Integer` — convert to `Decimal` in the same migration
 
 ### 1.4 Subscriber — the central rework
@@ -203,18 +203,18 @@ def classify_connection(row):
     return ('unknown', raw)
 ```
 
-- [ ] Migrate every `Clients` row to `Subscriber`
-- [ ] Write `unknown` rows to `notes/migration-unclassified.csv` for manual review —
+- [x] Migrate every `Clients` row to `Subscriber`
+- [x] Write `unknown` rows to `notes/migration-unclassified.csv` for manual review —
       **do not guess**, and do not drop them
-- [ ] Duplicate `ip` values will violate the new unique constraints; report rather than
+- [x] Duplicate `ip` values will violate the new unique constraints; report rather than
       silently deduplicate
-- [ ] `client_id` → `account_no` as a human-facing account number, no longer treated as a key
-- [ ] `status` (`active`/`inactive`) → `service_state`: `active` → `ACTIVE`,
+- [x] `client_id` → `account_no` as a human-facing account number, no longer treated as a key
+- [x] `status` (`active`/`inactive`) → `service_state`: `active` → `ACTIVE`,
       `inactive` → `SUSPENDED`
-- [ ] `expires_at` has no source data — set to `NULL` and leave subscribers in their
+- [x] `expires_at` has no source data — set to `NULL` and leave subscribers in their
       migrated state until P6 records a first payment. **Do not backfill a fake date**;
       P7 would immediately suspend everyone.
-- [ ] Migration must be reversible, and gated on a verified DB backup
+- [x] Migration must be reversible, and gated on a verified DB backup
 
 ### 1.6 Service state machine
 
@@ -254,9 +254,9 @@ def transition(sub, to_state, *, reason, actor=None, provision=True):
         provision_subscriber.delay(sub.pk)
 ```
 
-- [ ] Implement with `provision_subscriber` as a no-op stub — P5 fills it in
-- [ ] Unit tests for every legal and illegal transition
-- [ ] Add a check (test or `pre_save` guard) that nothing outside `services.py` writes
+- [x] Implement with `provision_subscriber` as a no-op stub — P5 fills it in
+- [x] Unit tests for every legal and illegal transition
+- [x] Add a check (test or `pre_save` guard) that nothing outside `services.py` writes
       `service_state`
 
 ---
@@ -273,12 +273,12 @@ apps/packages/             removed after migration verified
 
 ## Exit criteria
 
-- [ ] Every `Clients` row is either migrated or listed in `migration-unclassified.csv`
-- [ ] State machine unit tests cover all transitions, legal and illegal
-- [ ] `makemigrations --check` clean
-- [ ] Router password round-trips through Fernet and never appears in a form render,
+- [x] Every `Clients` row is either migrated or listed in `migration-unclassified.csv`
+- [x] State machine unit tests cover all transitions, legal and illegal
+- [x] `makemigrations --check` clean
+- [x] Router password round-trips through Fernet and never appears in a form render,
       log line, or `repr()`
-- [ ] Still zero router code in the repo
+- [x] Still zero router code in the repo
 
 ## Risks
 

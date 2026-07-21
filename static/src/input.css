@@ -187,3 +187,41 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Touch targets.
+   iOS and Android both document 44px as the minimum, and a collector taking
+   a payment at a customer's door is working one-handed on a phone — a 36px
+   button there is a mis-tap, and a mis-tap in the collect flow means either
+   a lost payment or a duplicate one.
+
+   Keyed on `pointer: coarse` rather than on viewport width, because that is
+   the actual condition: a narrow desktop window still has a mouse and does
+   not need fat targets, while a tablet at 1024px does. Desktop density is
+   therefore untouched. */
+@media (pointer: coarse) {
+  button,
+  select,
+  [role="button"],
+  input[type="submit"],
+  input[type="button"],
+  a[class*="rounded-card"],
+  a[class*="bg-brass"] {
+    min-height: 44px;
+  }
+
+  /* checkbox and radio hit areas are set on the control itself; the visual
+     box stays small, the tappable region does not */
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  /* inline text links inside prose keep their natural size — padding them
+     out to 44px would put visible gaps through sentences */
+  p a,
+  td a,
+  li a {
+    min-height: 0;
+  }
+}

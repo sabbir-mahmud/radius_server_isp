@@ -1,8 +1,11 @@
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -14,9 +17,11 @@ from django.views.generic import (
 
 from apps.subscribers.models import Subscriber
 
+from . import reports
 from .forms import PackageForm, PaymentForm
 from .models import Invoice, Package, Payment
-from .services import create_invoice, post_to_ledger, record_payment
+from .services import (create_invoice, post_to_ledger, record_payment,
+                       void_invoice)
 
 
 class PackageListView(LoginRequiredMixin, PermissionRequiredMixin, ListView):
@@ -192,9 +197,12 @@ def collect(request, pk=None):
             post_to_ledger(payment)
 
             if restored:
+                # Deliberately not "is back online" — at this point the
+                # database says active but the router has not confirmed
+                # anything. The receipt polls for the real answer.
                 messages.success(
                     request,
-                    f'৳{payment.amount} recorded. {subscriber.name} is back online.')
+                    f'৳{payment.amount} recorded. Reconnecting {subscriber.name}…')
             elif invoice.balance > 0:
                 messages.warning(
                     request,
@@ -220,7 +228,92 @@ def receipt(request, pk):
     if not (request.user.has_perm('billing.view_payment')
             or payment.received_by_id == request.user.pk):
         raise PermissionDenied
-    return render(request, 'billing/receipt.html', {'payment': payment})
+
+    # Only poll the router when this payment could have restored service.
+    subscriber = payment.invoice.subscriber
+    restored = (payment.invoice.is_settled
+                and subscriber.service_state == Subscriber.State.ACTIVE)
+
+    return render(request, 'billing/receipt.html',
+                  {'payment': payment, 'restored': restored})
+
+
+@login_required(login_url='login')
+@permission_required('billing.waive_invoice', raise_exception=True)
+@require_POST
+def void_invoice_view(request, pk):
+    """Write off an invoice.
+
+    Separate permission from raising one: deciding money will never be
+    collected is a revenue decision, not a data-entry one. An invoice with
+    payments against it cannot be voided at all — the service layer refuses,
+    because that would erase a record of money actually received.
+    """
+    invoice = get_object_or_404(Invoice, pk=pk)
+    reason = request.POST.get('reason', '').strip()
+
+    if not reason:
+        messages.error(request, 'Voiding an invoice requires a reason.')
+        return redirect('billing:invoice-detail', pk=pk)
+
+    try:
+        void_invoice(invoice, actor=request.user, reason=reason)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f'Invoice {invoice.number} voided.')
+
+    return redirect('billing:invoice-detail', pk=pk)
+
+
+@login_required(login_url='login')
+@permission_required('billing.view_invoice', raise_exception=True)
+def arrears_report(request):
+    """Who owes money. The list a collection round is planned from."""
+    rows = reports.arrears()
+
+    paginator = Paginator(rows, 50)
+    page = paginator.get_page(request.GET.get('page'))
+
+    return render(request, 'billing/reports/arrears.html', {
+        'page_obj': page, 'rows': page.object_list,
+        'is_paginated': page.has_other_pages(),
+        'summary': reports.arrears_summary(),
+        'today': timezone.localdate(),
+    })
+
+
+@login_required(login_url='login')
+@permission_required('billing.view_invoice', raise_exception=True)
+def collection_sheet(request):
+    """Tomorrow's round, grouped by POP."""
+    try:
+        days = max(1, min(int(request.GET.get('days', 7)), 90))
+    except (TypeError, ValueError):
+        days = 7
+
+    groups = reports.collection_sheet(days=days)
+
+    return render(request, 'billing/reports/collection_sheet.html', {
+        'groups': groups,
+        'days': days,
+        'total': sum((g['total'] for g in groups), Decimal('0')),
+        'count': sum(len(g['rows']) for g in groups),
+    })
+
+
+@login_required(login_url='login')
+@permission_required('billing.view_revenue_report', raise_exception=True)
+def revenue_report(request):
+    """Where the money came from, and whether the ledger agrees."""
+    return render(request, 'billing/reports/revenue.html', {
+        'by_month': reports.revenue_by_month(),
+        'by_package': reports.revenue_by_package(),
+        'by_pop': reports.revenue_by_pop(),
+        'collectors': reports.collector_summary(),
+        'reconciliation': reports.ledger_reconciliation(),
+        'today': timezone.localdate(),
+    })
 
 
 @login_required(login_url='login')

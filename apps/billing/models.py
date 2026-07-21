@@ -158,6 +158,11 @@ class Invoice(models.Model):
             models.Index(fields=['subscriber', '-issue_date']),
             models.Index(fields=['status', 'due_date']),
         ]
+        permissions = [
+            # Writing off money owed is a different decision from raising or
+            # viewing an invoice, and belongs to whoever answers for revenue.
+            ('waive_invoice', 'Can void or write off an invoice'),
+        ]
 
     def __str__(self):
         return self.number
@@ -228,6 +233,13 @@ class Payment(models.Model):
         indexes = [
             models.Index(fields=['-received_at']),
             models.Index(fields=['received_by', '-received_at']),
+        ]
+        permissions = [
+            # Distinct from view_payment. A collector must see payments to
+            # do their job and to print a receipt; company-wide revenue,
+            # every collector's daily take and the ledger position are a
+            # different question and a different trust level.
+            ('view_revenue_report', 'Can view revenue and reconciliation reports'),
         ]
 
     def __str__(self):
